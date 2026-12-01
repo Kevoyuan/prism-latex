@@ -265,11 +265,11 @@ window.__ModuleLoader__.load({
 .prismlx-pages {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 14px;
+  align-items: center;
+  gap: 18px;
   box-sizing: border-box;
   /* Bottom room so the sticky control pill never hides the last lines of a page. */
-  padding: 14px 14px 74px;
+  padding: 18px 16px 76px;
   animation: prismlx-enter .18s ease-out;
 }
 @keyframes prismlx-enter {
@@ -279,13 +279,29 @@ window.__ModuleLoader__.load({
 @media (prefers-reduced-motion: reduce) {
   .prismlx-pages { animation: none; }
 }
+.prismlx-page-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.prismlx-page-index {
+  color: var(--prism-muted, var(--dsw-alias-label-secondary, #6b7280));
+  font-size: 11px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .02em;
+  opacity: .72;
+  user-select: none;
+}
 .prismlx-page {
   margin: 0 auto;
-  border-radius: 3px;
+  border-radius: 4px;
   overflow: hidden;
   background: #fff;
   border: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, .10));
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 10px 28px rgba(0, 0, 0, .08);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .08), 0 12px 32px rgba(0, 0, 0, .12);
 }
 .prismlx-page-image {
   display: block;
@@ -300,8 +316,8 @@ window.__ModuleLoader__.load({
   z-index: 2;
   display: flex;
   justify-content: center;
-  margin-top: -60px;
-  padding: 0 12px 12px;
+  margin-top: -54px;
+  padding: 0 12px 10px;
   pointer-events: none;
 }
 .prismlx-pill {
@@ -310,58 +326,73 @@ window.__ModuleLoader__.load({
   align-items: center;
   justify-content: center;
   flex-wrap: nowrap;
-  gap: 3px;
+  gap: 2px;
   max-width: 100%;
   box-sizing: border-box;
   overflow-x: auto;
-  padding: 4px 6px;
+  padding: 3px 5px;
   border-radius: 999px;
   border: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, .12));
-  background: var(--dsw-alias-bg-overlay, #fff);
+  background: var(--dsw-alias-bg-overlay, rgba(255, 255, 255, .92));
   color: var(--dsw-alias-label-primary, #1c1c1e);
-  box-shadow: var(--dsw-elevation-prominent, 0 1px 3px rgba(0, 0, 0, .14), 0 8px 24px rgba(0, 0, 0, .10));
+  box-shadow: var(--dsw-elevation-prominent, 0 1px 3px rgba(0, 0, 0, .14), 0 8px 24px rgba(0, 0, 0, .12));
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  opacity: .9;
+  transition: opacity .14s ease, box-shadow .14s ease;
+}
+.prismlx-pill:hover,
+.prismlx-pill:focus-within {
+  opacity: 1;
 }
 .prismlx-pill-button {
   appearance: none;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: var(--dsw-alias-label-primary, #1c1c1e);
-  padding: 7px 9px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
   font: inherit;
   line-height: 1;
   white-space: nowrap;
+  transition: background-color .12s ease, color .12s ease;
 }
 .prismlx-pill-button:hover:enabled {
   background: var(--dsw-alias-bg-document-preview, var(--dsw-alias-bg-layer-2, #f1f2f4));
 }
 .prismlx-pill-button:disabled {
   cursor: default;
-  opacity: .5;
+  opacity: .42;
   color: var(--dsw-alias-label-secondary, #6b7280);
 }
 .prismlx-pill-button[aria-pressed="true"] {
   background: var(--dsw-alias-bg-document-preview, var(--dsw-alias-bg-layer-2, #f1f2f4));
 }
 .prismlx-zoom-label {
-  min-width: 44px;
+  min-width: 38px;
   text-align: center;
   color: var(--dsw-alias-label-primary, #1c1c1e);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .prismlx-pill-divider {
   flex: 0 0 auto;
   width: 1px;
-  height: 18px;
-  margin: 0 4px;
+  height: 14px;
+  margin: 0 3px;
   background: var(--dsw-alias-border-l1, rgba(0, 0, 0, .12));
 }
 .prismlx-meta {
   padding: 0 6px;
-  color: var(--dsw-alias-label-primary, #1c1c1e);
-  font-size: 12px;
+  color: var(--dsw-alias-label-secondary, #6b7280);
+  font-size: 11px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -373,7 +404,7 @@ window.__ModuleLoader__.load({
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
 }
 .prismlx-save-button {
   appearance: none;
@@ -381,19 +412,20 @@ window.__ModuleLoader__.load({
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 0;
   border-radius: 7px;
-  background: var(--dsw-alias-brand-primary, #247bbf);
-  color: #fff;
+  background: var(--prism-accent, var(--dsw-alias-brand-primary, #5b9cf6));
+  color: #0b0e14;
+  transition: filter .12s ease, transform .12s ease;
 }
 .prismlx-save-button:hover {
   filter: brightness(1.08);
 }
 .prismlx-save-button:focus-visible {
-  outline: 2px solid var(--dsw-alias-label-primary, #1c1c1e);
+  outline: 2px solid var(--prism-accent, var(--dsw-alias-label-primary, #5b9cf6));
   outline-offset: 1px;
 }
 .prismlx-error-actions {
@@ -411,11 +443,11 @@ window.__ModuleLoader__.load({
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 6px 4px 12px;
-  background: #3a3220;
+  padding: 5px 8px 5px 14px;
+  background: #282012;
   color: #e5c07b;
   font-size: 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, .08);
+  border-bottom: 1px solid rgba(229, 192, 123, .16);
 }
 .prismlx-banner .prismlx-icon-button {
   color: #e5c07b;
@@ -430,20 +462,21 @@ window.__ModuleLoader__.load({
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border-radius: 7px;
   border: 0;
   background: transparent;
   color: var(--dsw-alias-label-secondary, #6b7280);
+  transition: background-color .12s ease, color .12s ease;
 }
 .prismlx-icon-button:hover {
-  background: var(--dsw-alias-bg-layer-2, #f1f2f4);
+  background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .14));
   color: var(--dsw-alias-label-primary, #1c1c1e);
 }
 .prismlx-icon-button:focus-visible {
-  outline: 2px solid var(--dsw-alias-label-primary, #1c1c1e);
+  outline: 2px solid var(--prism-accent, var(--dsw-alias-label-primary, #5b9cf6));
   outline-offset: 1px;
 }
 @container (max-width: 520px) {
@@ -592,13 +625,11 @@ window.__ModuleLoader__.load({
   background: var(--dsw-alias-bg-document-preview, var(--dsw-alias-bg-layer-2, #f1f2f4));
 }
 /* One surface, two placements: the sidebar's source pane and the conversation view's editor
-   column are the same material, so they share these rules instead of each declaring a colour.
-   One Dark, the palette open-prism's CodeMirror editor uses (Atom One Dark, MIT); fixed dark in
-   both host themes, like an inline editor island. */
+   column share this obsidian editor island so code always reads cleanly without harsh #000 voids. */
 .prismlx-pane[data-pane="source"],
 .prismlx-editor-pane {
-  background: #282c34;
-  color: #abb2bf;
+  background: #111317;
+  color: #d4d8e0;
 }
 .prismlx-pane[data-pane="source"][data-editor="true"] {
   overflow: hidden;
@@ -638,6 +669,10 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-label-primary, #1c1c1e);
   font: inherit;
   font-size: 12px;
+}
+.prismlx-chat-input:focus-visible {
+  outline: 2px solid var(--prism-accent, #5b9cf6);
+  outline-offset: 1px;
 }
 .prismlx-chat-icon {
   appearance: none;
@@ -728,25 +763,26 @@ window.__ModuleLoader__.load({
   align-items: center;
   gap: 4px;
   flex: 0 0 auto;
-  padding: 4px 8px;
-  background: #14161a;
-  border-bottom: 1px solid var(--prism-border, #26262c);
+  padding: 5px 8px;
+  background: #15181d;
+  border-bottom: 1px solid var(--prism-border, rgba(255, 255, 255, .08));
 }
 .prismlx-find-input {
   flex: 1 1 auto;
   min-width: 0;
   height: 24px;
   padding: 0 8px;
-  border: 1px solid #2b2f36;
+  border: 1px solid rgba(255, 255, 255, .11);
   border-radius: 6px;
-  background: #0f1113;
+  background: #0e1014;
   color: var(--prism-text, #e6e8ea);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
 }
 .prismlx-find-input:focus {
   outline: none;
-  border-color: #4a4f58;
+  border-color: var(--prism-accent, #5b9cf6);
+  box-shadow: 0 0 0 2px rgba(91, 156, 246, .22);
 }
 .prismlx-find-count {
   flex: 0 0 auto;
@@ -819,23 +855,30 @@ window.__ModuleLoader__.load({
 }
 .prismlx-engine {
   appearance: none;
+  -webkit-appearance: none;
   flex: 0 0 auto;
-  height: 26px;
-  max-width: 96px;
-  padding: 0 6px;
-  border: 1px solid var(--prism-border, #26262c);
+  height: 28px;
+  max-width: 112px;
+  padding: 0 24px 0 9px;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, .10));
   border-radius: 7px;
-  background: var(--prism-surface, #16181a);
-  color: var(--prism-text, #e6e8ea);
-  font-size: 11px;
+  background-color: var(--dsw-alias-bg-layer-2, var(--prism-surface, #1a1d22));
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238d96a5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 7px center;
+  background-size: 12px 12px;
+  color: var(--dsw-alias-label-primary, var(--prism-text, #e6e8ea));
+  font-size: 11.5px;
   font-family: var(--dsw-font, system-ui, sans-serif);
   cursor: pointer;
+  transition: background-color .12s ease, border-color .12s ease;
 }
 .prismlx-engine:hover {
-  background: var(--prism-surface-2, #22262a);
+  background-color: var(--prism-surface-2, var(--dsw-alias-bg-overlay, #23272f));
+  border-color: rgba(148, 163, 184, .28);
 }
 .prismlx-engine:focus-visible {
-  outline: 2px solid #4a4f58;
+  outline: 2px solid var(--prism-accent, #5b9cf6);
   outline-offset: 1px;
 }
 .prismlx-zoombadge {
@@ -847,50 +890,76 @@ window.__ModuleLoader__.load({
 }
 .prismlx-gutter {
   flex: 0 0 auto;
-  width: 3.4em;
-  padding: 10px 8px 16px 0;
+  width: 3.5em;
+  padding: 12px 10px 56px 0;
   overflow: hidden;
   box-sizing: border-box;
+  border-right: 1px solid rgba(255, 255, 255, .055);
+  background: #111317;
   text-align: right;
-  color: #5c6370;
+  color: #687385;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: var(--prism-code-size, 12px);
-  line-height: 1.62;
+  line-height: var(--prism-line-height, 20px);
   user-select: none;
   font-variant-numeric: tabular-nums;
+}
+.prismlx-gutter > div {
+  height: var(--prism-line-height, 20px);
+  line-height: var(--prism-line-height, 20px);
 }
 .prismlx-editor-body {
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
+  background: #111317;
 }
+/* Both layers MUST share identical integer-pixel line metrics, box model, and font shaping so
+   the native textarea caret never drifts vertically or horizontally from the highlighted glyphs. */
 .prismlx-code-highlight,
 .prismlx-code-input {
   position: absolute;
   inset: 0;
   box-sizing: border-box;
   margin: 0;
-  padding: 10px 14px 16px;
+  border: 0;
+  padding: 12px 16px 24px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: var(--prism-code-size, 12px);
-  line-height: 1.62;
+  line-height: var(--prism-line-height, 20px);
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: 0;
+  word-spacing: 0;
+  text-indent: 0;
+  text-transform: none;
+  text-rendering: auto;
+  font-variant-ligatures: none;
+  font-kerning: none;
+  vertical-align: baseline;
   tab-size: 2;
   white-space: pre;
   overflow-wrap: normal;
   word-break: normal;
 }
+/* Extra bottom and right padding ensures the hidden highlight layer never clamps scrollTop or
+   scrollLeft earlier than the textarea when a horizontal or vertical scrollbar appears. */
 .prismlx-code-highlight {
+  padding: 12px 48px 56px 16px;
   overflow: hidden;
   pointer-events: none;
-  color: #abb2bf;
+  background: #111317;
+  color: #d4d8e0;
 }
 .prismlx-code-highlight[data-hidden="true"] {
   opacity: 0;
 }
 .prismlx-codeline {
   white-space: pre;
-  min-height: 1.62em;
+  height: var(--prism-line-height, 20px);
+  line-height: var(--prism-line-height, 20px);
+  overflow: hidden;
 }
 /* The delimiter pair under the caret: a quiet box, red when unmatched. */
 .prismlx-match {
@@ -910,22 +979,21 @@ window.__ModuleLoader__.load({
   color: #ffb4ae;
 }
 .prismlx-code-input {
-  border: 0;
   outline: 0;
   resize: none;
   background: transparent;
   color: transparent;
-  caret-color: #abb2bf;
+  caret-color: #e6ecf5;
   -webkit-text-fill-color: transparent;
   overflow: auto;
 }
 .prismlx-code-input[data-ime="true"] {
-  color: #abb2bf;
-  -webkit-text-fill-color: #abb2bf;
-  background: #282c34;
+  color: #d4d8e0;
+  -webkit-text-fill-color: #d4d8e0;
+  background: #111317;
 }
 .prismlx-code-input::selection {
-  background: rgba(97, 175, 239, .28);
+  background: rgba(91, 156, 246, .30);
 }
 .prismlx-pane[data-pane="source"] .prismlx-status {
   color: #7d8799;
@@ -976,31 +1044,33 @@ window.__ModuleLoader__.load({
   z-index: 3;
   height: 2px;
   overflow: hidden;
-  background: var(--dsw-alias-bg-layer-2, #e6e8eb);
+  background: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, .06));
 }
 .prismlx-progress::after {
   content: "";
   display: block;
-  width: 38%;
+  width: 42%;
   height: 100%;
   border-radius: 2px;
-  background: var(--dsw-alias-brand-primary, #247bbf);
+  /* Refractive prism highlight: echoes the glass prism icon only while actively compiling. */
+  background: linear-gradient(90deg, transparent, #5b9cf6 28%, #a78bfa 56%, #38bdf8 82%, transparent);
   animation: prismlx-sweep 1.15s ease-in-out infinite;
 }
 @keyframes prismlx-sweep {
-  0% { transform: translateX(-40%); }
-  100% { transform: translateX(280%); }
+  0% { transform: translateX(-45%); }
+  100% { transform: translateX(260%); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .prismlx-progress::after { animation: none; width: 100%; opacity: .55; }
+  .prismlx-progress::after { animation: none; width: 100%; opacity: .65; }
 }
 .prismlx-source {
   margin: 0;
-  padding: 10px 14px 16px;
-  color: #abb2bf;
+  padding: 12px 16px 24px;
+  background: #111317;
+  color: #d4d8e0;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
-  line-height: 1.62;
+  line-height: 20px;
   text-align: left;
   font-variant-ligatures: none;
   tab-size: 2;
@@ -1011,23 +1081,18 @@ window.__ModuleLoader__.load({
   white-space: pre;
 }
 .prismlx-srcline:hover {
-  background: rgba(255, 255, 255, .045);
+  background: rgba(255, 255, 255, .04);
 }
 .prismlx-lineno {
   flex: 0 0 auto;
   width: 3em;
   text-align: right;
-  color: #5c6370;
+  color: #687385;
   user-select: none;
   font-variant-numeric: tabular-nums;
 }
 .prismlx-linetext {
   white-space: pre;
-}
-.prismlx-tok[data-type="comment"],
-.prismlx-tok[data-type="cdata"] {
-  color: #7f8896;
-  font-style: italic;
 }
 .prismlx-tok[data-type="function"] {
   color: #61afef;
@@ -1076,21 +1141,27 @@ window.__ModuleLoader__.load({
   /* The shell's composer can sit over this view's bottom edge; the view measures the
    * covered height and sets the inset, so the editor never runs underneath it. */
   padding-bottom: var(--prism-composer-inset, 0px);
-  background: var(--dsw-alias-bg-base, #fff);
-  color: var(--dsw-alias-label-primary, #1c1c1e);
+  background: var(--dsw-alias-bg-base, #141619);
+  color: var(--dsw-alias-label-primary, #e6e8ea);
   font-family: var(--dsw-font, system-ui, -apple-system, sans-serif);
   font-size: var(--dsh-content-font-size, 14px);
+  -webkit-font-smoothing: antialiased;
 }
 .prismlx-panel-head {
+  flex: 0 0 auto;
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 16px 16px 10px;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, .09));
+  background: var(--dsw-alias-bg-base, #141619);
 }
 .prismlx-panel-heading {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
   flex: 1 1 auto;
 }
@@ -1102,22 +1173,27 @@ window.__ModuleLoader__.load({
   font-size: 13px;
   font-weight: 600;
   letter-spacing: .02em;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 .prismlx-panel-sub {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  color: var(--dsw-alias-label-secondary, #6b7280);
+  color: var(--dsw-alias-label-secondary, #8d96a5);
   font-size: 12px;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 .prismlx-panel-doc-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.prismlx-panel-sep {
+  flex: 0 0 auto;
+  opacity: .55;
+  user-select: none;
 }
 .prismlx-panel-dirty {
   flex: 0 0 auto;
@@ -1128,6 +1204,13 @@ window.__ModuleLoader__.load({
 }
 .prismlx-panel-count {
   flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+.prismlx-panel-actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 .prismlx-panel-status {
   appearance: none;
@@ -1136,24 +1219,24 @@ window.__ModuleLoader__.load({
   align-items: center;
   gap: 6px;
   height: 24px;
-  margin-top: 1px;
   padding: 0 9px;
-  border: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, .12));
+  border: 1px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, .10));
   border-radius: 999px;
-  background: var(--dsw-alias-bg-layer-1, #fff);
-  color: var(--dsw-alias-label-secondary, #6b7280);
+  background: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, .05));
+  color: var(--dsw-alias-label-secondary, #8d96a5);
   font: inherit;
   font-size: 11px;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
+  transition: border-color .12s ease, color .12s ease, background-color .12s ease;
 }
 .prismlx-panel-status:hover {
   border-color: var(--dsw-alias-label-secondary, #6b7280);
-  color: var(--dsw-alias-label-primary, #1c1c1e);
+  color: var(--dsw-alias-label-primary, #e6e8ea);
 }
 .prismlx-panel-status:focus-visible {
-  outline: 2px solid var(--dsw-alias-label-primary, #1c1c1e);
+  outline: 2px solid var(--prism-accent, #5b9cf6);
   outline-offset: 2px;
 }
 .prismlx-panel-status-dot {
@@ -1170,7 +1253,7 @@ window.__ModuleLoader__.load({
   color: inherit;
 }
 .prismlx-panel-status-detail {
-  color: var(--dsw-alias-label-secondary, #6b7280);
+  color: var(--dsw-alias-label-secondary, #8d96a5);
   opacity: .85;
 }
 .prismlx-panel-blank {
@@ -1184,19 +1267,19 @@ window.__ModuleLoader__.load({
   text-align: center;
 }
 .prismlx-panel-blank-title {
-  color: var(--dsw-alias-label-primary, #1c1c1e);
+  color: var(--dsw-alias-label-primary, #e6e8ea);
   font-size: 14px;
   font-weight: 500;
 }
 .prismlx-panel-blank-hint {
   max-width: 42ch;
-  color: var(--dsw-alias-label-secondary, #6b7280);
+  color: var(--dsw-alias-label-secondary, #8d96a5);
   font-size: 12px;
   line-height: 1.5;
 }
 .prismlx-panel-note {
-  padding: 12px 16px;
-  color: var(--dsw-alias-label-secondary, #6b7280);
+  padding: 14px 16px;
+  color: var(--dsw-alias-label-secondary, #8d96a5);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -1214,6 +1297,7 @@ window.__ModuleLoader__.load({
   width: var(--prism-outline-width, 196px);
   min-height: 0;
   min-width: 0;
+  padding-bottom: 14px;
   /* The outline is a fixed rail: it never moves with the editor's scroll. It sticks to the
    * top of whatever scrolls around it and keeps its own scrollbar for long documents. */
   position: sticky;
@@ -1221,6 +1305,7 @@ window.__ModuleLoader__.load({
   align-self: flex-start;
   max-height: 100%;
   overflow: auto;
+  background: var(--dsw-alias-bg-base, #141619);
 }
 .prismlx-outline-title {
   flex: 0 0 auto;
@@ -1229,17 +1314,16 @@ window.__ModuleLoader__.load({
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: 10px 16px 4px;
-  background: var(--dsw-alias-bg-base, #fff);
-  color: var(--dsw-alias-label-secondary, #6b7280);
+  padding: 12px 14px 6px;
+  background: var(--dsw-alias-bg-base, #141619);
+  color: var(--dsw-alias-label-secondary, #8d96a5);
   font-size: 11px;
-  font-weight: 600;
-  letter-spacing: .04em;
-  text-transform: uppercase;
+  font-weight: 500;
+  letter-spacing: .01em;
 }
 .prismlx-outline-empty {
-  padding: 8px 16px;
-  color: var(--dsw-alias-label-secondary, #6b7280);
+  padding: 8px 14px;
+  color: var(--dsw-alias-label-secondary, #8d96a5);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -1247,20 +1331,28 @@ window.__ModuleLoader__.load({
   appearance: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
+  gap: 9px;
+  width: calc(100% - 10px);
+  margin: 0 5px;
   box-sizing: border-box;
-  padding: 4px 10px;
+  padding: 5px 9px;
   border: 0;
+  border-radius: 6px;
   background: transparent;
-  color: var(--dsw-alias-label-primary, #1c1c1e);
+  color: var(--dsw-alias-label-primary, #d4d8e0);
   font: inherit;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.45;
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
   cursor: pointer;
+  transition: background-color .12s ease, color .12s ease;
+}
+.prismlx-outline-row[data-level="4"],
+.prismlx-outline-row[data-level="5"],
+.prismlx-outline-row[data-level="6"] {
+  color: var(--dsw-alias-label-secondary, #8d96a5);
 }
 .prismlx-outline-rail {
   flex: 0 0 2px;
@@ -1268,15 +1360,15 @@ window.__ModuleLoader__.load({
   min-height: 12px;
   margin: 1px 0;
   border-radius: 1px;
-  /* A 2px marker is only seen at 3:1 or better. The border token this used to borrow sat
-   * near 1.3:1 on the dark panel, so every row's marker was invisible. currentColor follows
-   * the row's text token in either theme; at .45 it measures about 3.9:1 on the panel and
-   * still reads as a marker rather than a border. */
   background: currentColor;
-  opacity: .45;
+  opacity: .28;
+  transition: opacity .12s ease, background-color .12s ease;
+}
+.prismlx-outline-row:hover .prismlx-outline-rail {
+  opacity: .55;
 }
 .prismlx-outline-row[data-active="true"] .prismlx-outline-rail {
-  background: var(--prism-accent, #3f8efc);
+  background: var(--prism-accent, #5b9cf6);
   opacity: 1;
 }
 .prismlx-outline-text {
@@ -1287,16 +1379,16 @@ window.__ModuleLoader__.load({
   white-space: nowrap;
 }
 .prismlx-outline-row:hover {
-  background: var(--dsw-alias-bg-layer-2, #f4f5f7);
+  background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .12));
+  color: var(--dsw-alias-label-primary, #e6e8ea);
 }
 .prismlx-outline-row:focus-visible {
-  outline: 2px solid var(--dsw-alias-label-primary, #1c1c1e);
+  outline: 2px solid var(--prism-accent, #5b9cf6);
   outline-offset: -2px;
 }
 .prismlx-outline-row[data-active="true"] {
-  color: var(--dsw-alias-label-primary, #1c1c1e);
-  background: var(--dsw-alias-bg-layer-2, #f4f5f7);
-  box-shadow: inset 2px 0 0 var(--prism-accent, #3f8efc);
+  color: var(--dsw-alias-label-primary, #f0f2f5);
+  background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .16));
   font-weight: 500;
 }
 .prismlx-workspace[data-preview="false"] .prismlx-editor-pane {
@@ -1307,12 +1399,12 @@ window.__ModuleLoader__.load({
   flex: 0 0 6px;
 }
 .prismlx-workspace > .prismlx-divider::before {
-  background: var(--dsw-alias-border-l1, rgba(0, 0, 0, .12));
+  background: var(--dsw-alias-border-l1, rgba(255, 255, 255, .08));
 }
 .prismlx-workspace > .prismlx-divider:hover::before,
 .prismlx-workspace > .prismlx-divider:focus-visible::before,
 .prismlx-workspace > .prismlx-divider[data-dragging="true"]::before {
-  background: var(--dsw-alias-label-secondary, #6b7280);
+  background: var(--prism-accent, #5b9cf6);
 }
 .prismlx-editor-pane {
   display: flex;
@@ -1321,16 +1413,14 @@ window.__ModuleLoader__.load({
   min-height: 0;
   min-width: 0;
   overflow: hidden;
-  border-right: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, .12));
-  /* Background and text colour come from the shared source-pane rule: this column and the
-   * sidebar's source pane are the same material, so neither may declare its own. */
+  border-right: 1px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, .08));
 }
 .prismlx-editor-pane > .prismlx-editor-shell {
   flex: 1 1 auto;
   min-height: 0;
 }
 .prismlx-editor-pane .prismlx-panel-note {
-  color: #7d8799;
+  color: #8d96a5;
 }
 .prismlx-panel-doc {
   position: relative;
@@ -1338,44 +1428,52 @@ window.__ModuleLoader__.load({
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  background: var(--dsw-alias-bg-document-preview, var(--dsw-alias-bg-layer-2, #f1f2f4));
+  background: var(--dsw-alias-bg-document-preview, var(--dsw-alias-bg-layer-2, #101216));
 }
 
 /* ---------------------------------------------------------------------------
- * Codex-Prism dark surface.
- * The pane owns its palette in both host themes: a near-black canvas, white
- * paper, and One Dark syntax hues. This mirrors the editor/preview look the
- * plugin is modelled on instead of borrowing the host's grey document surface.
+ * Unified Prism surface tokens.
+ * Chrome (toolbars, headers, outline) inherits host tokens so light and dark
+ * DSH themes stay seamless across the dock; the editor stays a cohesive dark
+ * obsidian island (#111317) and paper preview rests on a calm recessed well.
  * ------------------------------------------------------------------------- */
 .prismlx-tabroot,
-.prismlx-root {
-  --prism-bg: #0c0e0f;
-  --prism-canvas: #0b0d0e;
-  --prism-surface: #16181a;
-  --prism-surface-2: #22262a;
-  --prism-border: #24282c;
-  --prism-text: #e6e8ea;
-  --prism-muted: #9aa0a6;
-  --prism-accent: #3f8efc;
+.prismlx-root,
+.prismlx-panel {
+  --prism-bg: var(--dsw-alias-bg-base, #141619);
+  --prism-canvas: var(--dsw-alias-bg-document-preview, #0f1115);
+  --prism-surface: var(--dsw-alias-bg-layer-2, #1b1e24);
+  --prism-surface-2: var(--dsw-alias-bg-overlay, #252932);
+  --prism-border: var(--dsw-alias-border-l1, rgba(255, 255, 255, .09));
+  --prism-text: var(--dsw-alias-label-primary, #e6e8ea);
+  --prism-muted: var(--dsw-alias-label-secondary, #8d96a5);
+  --prism-accent: #5b9cf6;
   --prism-ready: #3fb950;
   --prism-warn: #d29922;
   --prism-danger: #f85149;
+}
+.prismlx-tabroot,
+.prismlx-root {
   background: var(--prism-bg);
   color: var(--prism-text);
 }
 .prismlx-toolbar {
+  min-height: 44px;
+  padding: 6px 10px 6px 14px;
   background: var(--prism-bg);
   border-bottom-color: var(--prism-border);
 }
 .prismlx-tabstatus {
   color: var(--prism-muted);
+  font-variant-numeric: tabular-nums;
 }
 .prismlx-dot[data-state="ready"] { background: var(--prism-ready); }
 .prismlx-dot[data-state="compiling"] { background: var(--prism-warn); }
 .prismlx-dot[data-state="error"] { background: var(--prism-danger); }
-.prismlx-dot[data-state="idle"] { background: #5c6370; }
+.prismlx-dot[data-state="idle"] { background: #687385; }
 .prismlx-modes {
-  background: var(--prism-surface-2);
+  background: var(--prism-surface);
+  border: 1px solid var(--prism-border);
 }
 .prismlx-mode {
   color: var(--prism-muted);
@@ -1384,77 +1482,70 @@ window.__ModuleLoader__.load({
   color: var(--prism-text);
 }
 .prismlx-mode[aria-pressed="true"] {
-  background: #34343c;
-  color: #fff;
-  box-shadow: none;
+  background: var(--prism-surface-2);
+  color: var(--prism-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .18);
 }
 .prismlx-icon-button {
   color: var(--prism-muted);
 }
 .prismlx-icon-button:hover {
-  /* The --prism-* palette only exists on the sidebar roots; the conversation view mounts
-   * .prismlx-panel, where those names are undefined and the declaration would be invalid.
-   * The shell token is the same layer, so the chip still appears there. */
-  background: var(--prism-surface-2, var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .16)));
-  color: var(--prism-text, var(--dsw-alias-label-primary, #fff));
+  background: var(--prism-surface);
+  color: var(--prism-text);
 }
-/* Pressed is a state, not a hover. The Outline and preview toggles already carry
- * aria-pressed, so the header can show which column is on without a pointer, and the
- * fill survives hovering the control it describes. */
+/* Pressed is a state, not a hover. The Outline and preview toggles carry aria-pressed, so
+ * the header shows which column is open without hovering. */
 .prismlx-icon-button[aria-pressed="true"] {
-  background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .16));
-  color: var(--dsw-alias-label-primary, #1c1c1e);
+  background: var(--prism-surface);
+  color: var(--prism-text);
+  box-shadow: inset 0 0 0 1px var(--prism-border);
 }
 .prismlx-icon-button:disabled {
-  opacity: .45;
+  opacity: .42;
 }
 .prismlx-save-button {
   background: var(--prism-accent);
-  color: #08080a;
+  color: #0b0e14;
 }
 .prismlx-save-button:hover {
-  filter: brightness(1.1);
+  filter: brightness(1.08);
 }
 .prismlx-pane[data-pane="preview"] {
   background: var(--prism-canvas);
 }
-.prismlx-pane[data-pane="source"],
-.prismlx-editor-pane {
-  background: #0f1113;
-}
 .prismlx-page {
   background: #fff;
-  border-color: #2b2b33;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 14px 36px rgba(0, 0, 0, .55);
+  border-color: rgba(127, 127, 127, .18);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .24), 0 14px 36px rgba(0, 0, 0, .34);
 }
 .prismlx-pill {
-  background: #1a1a20;
-  border-color: var(--prism-border);
-  color: var(--prism-text);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+  background: rgba(22, 25, 31, .86);
+  border-color: rgba(255, 255, 255, .11);
+  color: #e6e8ea;
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, .06), 0 8px 24px rgba(0, 0, 0, .42);
 }
 .prismlx-pill-button {
-  color: var(--prism-muted);
+  color: #a6b0bf;
 }
 .prismlx-pill-button:hover:enabled {
-  background: var(--prism-surface-2);
+  background: rgba(255, 255, 255, .10);
   color: #fff;
 }
 .prismlx-pill-button[aria-pressed="true"] {
-  background: #34343c;
+  background: rgba(255, 255, 255, .14);
   color: #fff;
 }
 .prismlx-pill-button:disabled {
-  color: #5c6370;
+  color: #5c6574;
 }
 .prismlx-pill-divider {
-  background: var(--prism-border);
+  background: rgba(255, 255, 255, .12);
 }
 .prismlx-zoom-label {
-  color: var(--prism-text);
+  color: #e6e8ea;
 }
-.prismlx-meta {
-  color: var(--prism-text);
+.prismlx-pill .prismlx-meta {
+  color: #b4bdc9;
 }
 .prismlx-note {
   color: var(--prism-muted);
@@ -1466,14 +1557,14 @@ window.__ModuleLoader__.load({
   color: var(--prism-muted);
 }
 .prismlx-spinner {
-  border-color: #2a2a31;
-  border-top-color: var(--prism-text);
+  border-color: var(--prism-border);
+  border-top-color: var(--prism-accent);
 }
 .prismlx-error {
-  background: #14141a;
+  background: var(--prism-surface);
   border-color: var(--prism-border);
   color: var(--prism-text);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .55);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .28);
 }
 .prismlx-error-title {
   color: var(--prism-danger);
@@ -1487,9 +1578,9 @@ window.__ModuleLoader__.load({
   color: var(--prism-muted);
 }
 .prismlx-log {
-  background: var(--prism-canvas);
-  border-color: var(--prism-border);
-  color: #d6d6da;
+  background: #111317;
+  border-color: rgba(255, 255, 255, .08);
+  color: #d4d8e0;
 }
 .prismlx-error-actions .prismlx-icon-button {
   color: var(--prism-muted);
@@ -1498,63 +1589,70 @@ window.__ModuleLoader__.load({
   color: var(--prism-ready);
 }
 .prismlx-banner {
-  background: #241d0e;
-  border-bottom-color: var(--prism-border);
+  background: #282012;
+  border-bottom-color: rgba(229, 192, 123, .16);
   color: #e5c07b;
 }
-.prismlx-gutter {
-  background: #000;
-  color: #4b545e;
+/* Quiet custom scrollbars for code, outline, and preview panes. */
+.prismlx-code-input::-webkit-scrollbar,
+.prismlx-outline::-webkit-scrollbar,
+.prismlx-pane::-webkit-scrollbar,
+.prismlx-panel-doc::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
 }
-.prismlx-source {
-  background: #000;
-  color: #e6e8ea;
+.prismlx-code-input::-webkit-scrollbar-track,
+.prismlx-outline::-webkit-scrollbar-track,
+.prismlx-pane::-webkit-scrollbar-track,
+.prismlx-panel-doc::-webkit-scrollbar-track {
+  background: transparent;
 }
-/* The editor is the one surface that goes fully black: the panel and the preview around it
-   keep their own grey so the code area reads as the focus of the view. */
-.prismlx-source .prismlx-editor-body,
-.prismlx-source .prismlx-gutter,
-.prismlx-source .prismlx-code-highlight,
-.prismlx-source .prismlx-code-input {
-  background: #000;
+.prismlx-code-input::-webkit-scrollbar-thumb,
+.prismlx-outline::-webkit-scrollbar-thumb,
+.prismlx-pane::-webkit-scrollbar-thumb,
+.prismlx-panel-doc::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, .22);
+  border-radius: 999px;
 }
-.prismlx-source .prismlx-code-input[data-ime="true"] {
-  background: #101010;
+.prismlx-code-input::-webkit-scrollbar-thumb:hover,
+.prismlx-outline::-webkit-scrollbar-thumb:hover,
+.prismlx-pane::-webkit-scrollbar-thumb:hover,
+.prismlx-panel-doc::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, .38);
 }
 /* Token classes follow codemirror-lang-latex, the grammar Open-Prism's editor uses:
    CtrlSeq → command, EnvName → environment, sectioning → section, Comment, Bracket,
-   math → MathChar, optional arguments → option. Hues sampled from Codex's preview. */
-/* Comment grey is the one token that must clear 4.5:1 as body text: #7f8896 measures
- * 5.9:1 on the black editor and 5.4:1 on the panel, and still sits behind the code hues. */
+   math → MathChar, optional arguments → option. */
+/* Comments stay upright (not italic) so CJK comments never slant or shift relative to the
+   textarea caret; #8490a3 clears 5.6:1 on the #111317 obsidian editor surface. */
 .prismlx-tok[data-type="comment"],
 .prismlx-tok[data-type="cdata"] {
-  color: #7f8896;
-  font-style: italic;
+  color: #8490a3;
 }
 .prismlx-tok[data-type="command"] {
-  color: #a892e8;
+  color: #b49ef0;
 }
 .prismlx-tok[data-type="section"] {
-  color: #a892e8;
+  color: #b49ef0;
   font-weight: 600;
 }
 .prismlx-tok[data-type="environment"] {
-  color: #e5c07b;
+  color: #e8c784;
 }
 .prismlx-tok[data-type="option"] {
-  color: #e0a575;
+  color: #e4ac7c;
 }
 .prismlx-tok[data-type="math"] {
-  color: #56b6c2;
+  color: #5fc2ce;
 }
 .prismlx-tok[data-type="number"] {
-  color: #d19a66;
+  color: #d8a26f;
 }
 .prismlx-tok[data-type="string"] {
-  color: #98c379;
+  color: #9dc97e;
 }
 .prismlx-tok[data-type="bracket"] {
-  color: #8b929a;
+  color: #8e98a8;
 }
 `
 
@@ -2012,9 +2110,10 @@ window.__ModuleLoader__.load({
     }
 
     function renderReady(context) {
-      const { t, address, state, zoom, setZoom, fitScale, download, onDownload, onPageDoubleClick } = context
+      const { t, address, state, zoom, setZoom, fitScale, download, onDownload, onPageDoubleClick, compactMeta } = context
       const dpi = Number.isFinite(state.dpi) && state.dpi > 0 ? state.dpi : 144
       const fit = zoom === 'fit'
+      const totalPages = Number(state.pageCount) > 0 ? Number(state.pageCount) : state.pages.length
       const pages = state.pages.map((page, index) => {
         const pixelWidth = Number(page.width) > 0 ? Number(page.width) : 1
         const pixelHeight = Number(page.height) > 0 ? Number(page.height) : 1
@@ -2022,7 +2121,7 @@ window.__ModuleLoader__.load({
         const style = fit
           ? { width: '100%', maxWidth: `${Math.max(1, Math.round(cssWidth))}px` }
           : { width: `${Math.max(1, Math.round(cssWidth * zoom))}px` }
-        return h('div', { className: 'prismlx-page', key: `page-${index}`, style }, h('img', {
+        const sheet = h('div', { className: 'prismlx-page', key: 'sheet', style }, h('img', {
           className: 'prismlx-page-image',
           src: page.url,
           width: pixelWidth,
@@ -2036,18 +2135,27 @@ window.__ModuleLoader__.load({
             ? event => onPageDoubleClick(index, event)
             : undefined,
         }))
+        if (state.pages.length <= 1) return h('div', { className: 'prismlx-page-slot', key: `page-${index}` }, sheet)
+        return h('div', { className: 'prismlx-page-slot', key: `page-${index}` }, [
+          sheet,
+          h('div', { className: 'prismlx-page-index', key: 'index', 'aria-hidden': 'true' },
+            `${index + 1} / ${totalPages}`),
+        ])
       })
 
       const zoomIndex = fit ? -1 : FIXED_ZOOM_STEPS.indexOf(zoom)
       const stepDown = nextZoomStep(zoom, fitScale, -1)
       const stepUp = nextZoomStep(zoom, fitScale, 1)
       const zoomLabel = fit ? tr(t, 'fit') : `${Math.round(Number(zoom) * 100)}%`
+      const metaText = compactMeta === true
+        ? tr(t, totalPages === 1 ? 'panelStatusPageOne' : 'panelStatusPages', { count: totalPages })
+        : formatMeta(t, state.pageCount, state.durationMs)
       const pill = [
-        pillButton(t, 'zoom-out', 'zoomOut', '−', () => {
+        pillButton(t, 'zoom-out', 'zoomOut', glyph('minus', 13), () => {
           if (stepDown !== undefined) setZoom(stepDown)
         }, stepDown === undefined),
         h('span', { className: 'prismlx-zoom-label', key: 'zoom-label', 'aria-live': 'polite' }, zoomLabel),
-        pillButton(t, 'zoom-in', 'zoomIn', '+', () => {
+        pillButton(t, 'zoom-in', 'zoomIn', glyph('plus', 13), () => {
           if (stepUp !== undefined) setZoom(stepUp)
         }, stepUp === undefined),
         h('span', { className: 'prismlx-pill-divider', key: 'divider-1', 'aria-hidden': 'true' }),
@@ -2056,8 +2164,7 @@ window.__ModuleLoader__.load({
           'aria-pressed': fit ? 'true' : 'false',
         }),
         h('span', { className: 'prismlx-pill-divider', key: 'divider-2', 'aria-hidden': 'true' }),
-        h('span', { className: 'prismlx-meta prismlx-pill-meta', key: 'meta' },
-          formatMeta(t, state.pageCount, state.durationMs)),
+        h('span', { className: 'prismlx-meta prismlx-pill-meta', key: 'meta' }, metaText),
       ]
       if (state.truncated === true) {
         pill.push(h('span', { className: 'prismlx-note prismlx-pill-meta', key: 'truncated' },
@@ -2565,9 +2672,9 @@ window.__ModuleLoader__.load({
     function sourceLineNodes(line, runs, decorations) {
       const plainLine = () => (line === '' ? ' ' : line)
       if (decorations === undefined || decorations.length === 0) {
-        if (runs === undefined) return plainLine()
+        if (runs === undefined || runs.length === 0) return plainLine()
         return runs.length === 1 && runs[0].type === 'plain'
-          ? runs[0].text
+          ? (runs[0].text === '' ? ' ' : runs[0].text)
           : runs.map((run, index) => (run.type === 'plain'
             ? run.text
             : h('span', { className: 'prismlx-tok', 'data-type': run.type, key: `r${index}` }, run.text)))
@@ -2629,7 +2736,7 @@ window.__ModuleLoader__.load({
       return { tone: 'idle', text: tr(t, 'statusIdle') }
     }
 
-    /** Stroke symbols shared by the controls: fit width, download, refresh, retry. */
+    /** Stroke symbols shared by the controls: fit width, download, refresh, retry, zoom. */
     function glyph(name, size = 14) {
       const frame = {
         viewBox: '0 0 24 24',
@@ -2639,9 +2746,19 @@ window.__ModuleLoader__.load({
         className: 'prismlx-glyph',
         fill: 'none',
         stroke: 'currentColor',
-        strokeWidth: 1.75,
+        strokeWidth: 1.6,
         strokeLinecap: 'round',
         strokeLinejoin: 'round',
+      }
+      if (name === 'minus') {
+        return h('svg', { ...frame, key: 'glyph' },
+          h('path', { key: 'bar', d: 'M5.5 12h13' }))
+      }
+      if (name === 'plus') {
+        return h('svg', { ...frame, key: 'glyph' }, [
+          h('path', { key: 'h', d: 'M5.5 12h13' }),
+          h('path', { key: 'v', d: 'M12 5.5v13' }),
+        ])
       }
       if (name === 'fit') {
         return h('svg', { ...frame, key: 'glyph' }, [
@@ -3272,7 +3389,7 @@ window.__ModuleLoader__.load({
         }
       }
       if (caret >= 0) {
-        decorations = bracketDecorations(text, matchDelimiterAt(text, caret))
+        decorations = mergeDecorations(decorations, bracketDecorations(text, matchDelimiterAt(text, caret)))
         const environment = matchEnvironmentAt(text, caret)
         if (environment !== undefined) {
           decorations = mergeDecorations(decorations, rangeDecorations(
@@ -3329,7 +3446,7 @@ window.__ModuleLoader__.load({
         if (area === null || area === undefined || sections.length === 0) return
         const row = lineHeight()
         if (!(row > 0)) return
-        const topLine = Math.max(1, Math.floor((Number(area.scrollTop) - 10) / row) + 1)
+        const topLine = Math.max(1, Math.floor((Number(area.scrollTop) - 12) / row) + 1)
         let next = -1
         for (let index = 0; index < sections.length; index += 1) {
           if (sections[index].line <= topLine) next = index
@@ -3350,10 +3467,24 @@ window.__ModuleLoader__.load({
         if (typeof callback === 'function') callback(activeSection)
       }, [activeSection])
 
+      /** Copy the textarea's scroll offsets onto the highlight and gutter layers. */
+      const syncScroll = () => {
+        const area = areaRef.current
+        const code = codeRef.current
+        const gutter = gutterRef.current
+        if (area === null || area === undefined) return
+        if (code !== null && code !== undefined) {
+          code.scrollTop = area.scrollTop
+          code.scrollLeft = area.scrollLeft
+        }
+        if (gutter !== null && gutter !== undefined) gutter.scrollTop = area.scrollTop
+      }
+
       /** Pending frame for a coalesced scroll sync. */
       const scrollFrame = useRef(0)
-      /** Scroll events are frequent; do the work at most once per frame. */
+      /** Scroll events are frequent; mirror positions now and frame the section scan. */
       const onScroll = () => {
+        syncScroll()
         if (scrollFrame.current !== 0) return
         if (typeof requestAnimationFrame !== 'function') {
           sync()
@@ -3372,17 +3503,20 @@ window.__ModuleLoader__.load({
       }, [])
 
       const sync = () => {
-        const area = areaRef.current
-        const code = codeRef.current
-        const gutter = gutterRef.current
-        if (area === null || area === undefined) return
-        if (code !== null && code !== undefined) {
-          code.scrollTop = area.scrollTop
-          code.scrollLeft = area.scrollLeft
-        }
-        if (gutter !== null && gutter !== undefined) gutter.scrollTop = area.scrollTop
+        syncScroll()
         refreshSection()
       }
+
+      // Keep highlight and gutter aligned after font zoom, document swap, or pane resize.
+      useEffect(() => {
+        syncScroll()
+        const area = areaRef.current
+        if (area === null || area === undefined || typeof ResizeObserver !== 'function') return undefined
+        const observer = new ResizeObserver(() => syncScroll())
+        observer.observe(area)
+        return () => observer.disconnect()
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [fontSize, resetToken])
 
       // Completion follows the caret; it closes while an IME composition is running.
       useEffect(() => {
@@ -3446,7 +3580,7 @@ window.__ModuleLoader__.load({
       const lineHeight = () => {
         if (rowRef.current > 0) return rowRef.current
         const area = areaRef.current
-        const fallback = (Number.isFinite(fontSize) ? fontSize : CODE_FONT_DEFAULT) * 1.62
+        const fallback = Math.round((Number.isFinite(fontSize) ? fontSize : CODE_FONT_DEFAULT) * 1.65)
         if (area === null || area === undefined || typeof getComputedStyle !== 'function') return fallback
         try {
           const parsed = Number.parseFloat(getComputedStyle(area).lineHeight)
@@ -3476,7 +3610,7 @@ window.__ModuleLoader__.load({
         const row = lineHeight()
         const height = Number.isFinite(area.clientHeight) ? area.clientHeight : 0
         const index = text.slice(0, Math.max(0, offset)).split('\n').length - 1
-        const target = align === 'top' ? 10 + index * row - row : index * row - height / 3
+        const target = align === 'top' ? 12 + index * row - row : index * row - height / 3
         const clamp = () => {
           const node = areaRef.current
           if (node === null || node === undefined) return
@@ -3767,6 +3901,7 @@ window.__ModuleLoader__.load({
       }
 
       const size = Number.isFinite(fontSize) ? fontSize : CODE_FONT_DEFAULT
+      const linePx = Math.round(size * 1.65)
       const currentMatch = matches.length === 0
         ? 0
         : Math.min(Math.max(0, finder.index), matches.length - 1) + 1
@@ -3925,7 +4060,7 @@ window.__ModuleLoader__.load({
         const height = typeof area?.clientHeight === 'number' ? area.clientHeight : 300
         const top = Math.max(0, Math.min(
           height - 40,
-          10 + (line + 1) * (size * 1.62) - scrollTop,
+          12 + (line + 1) * linePx - scrollTop,
         ))
         popup.push(h('div', {
           className: 'prismlx-complete',
@@ -3933,7 +4068,7 @@ window.__ModuleLoader__.load({
           role: 'listbox',
           'aria-label': tr(t, 'completionLabel'),
           style: {
-            left: `${Math.max(8, 14 + column * charWidth - scrollLeft)}px`,
+            left: `${Math.max(8, 16 + column * charWidth - scrollLeft)}px`,
             top: `${top}px`,
           },
         }, completion.items.map((item, index) => h('div', {
@@ -3951,7 +4086,7 @@ window.__ModuleLoader__.load({
 
       return h('div', {
         className: 'prismlx-editor-shell',
-        style: { '--prism-code-size': `${size}px` },
+        style: { '--prism-code-size': `${size}px`, '--prism-line-height': `${linePx}px` },
       }, [
         ...bar,
         h('div', { className: 'prismlx-editor', key: 'editor' }, [
@@ -4643,6 +4778,7 @@ window.__ModuleLoader__.load({
           download,
           onDownload: () => startDownload(state.pdfUrl, pdfFilename(target), setDownload),
           onPageDoubleClick: inverseSearchAt,
+          compactMeta: true,
         }))
       }
 
@@ -5673,8 +5809,13 @@ window.__ModuleLoader__.load({
                 : null,
               outline.length === 0
                 ? null
-                : h('span', { key: 'count', className: 'prismlx-panel-count' },
-                  tr(t, 'panelSectionCount', { count: outline.length })),
+                : [
+                  documentName === undefined
+                    ? null
+                    : h('span', { key: 'sep', className: 'prismlx-panel-sep', 'aria-hidden': 'true' }, '·'),
+                  h('span', { key: 'count', className: 'prismlx-panel-count' },
+                    tr(t, 'panelSectionCount', { count: outline.length })),
+                ],
             ]),
           ]),
           // Before anything has compiled there is no state to report: an `Idle` pill only
@@ -5699,24 +5840,46 @@ window.__ModuleLoader__.load({
                 : h('span', { key: 'detail', className: 'prismlx-panel-status-detail' }, pill.detail),
             ])
             : null,
-          h('button', {
-            type: 'button',
-            className: 'prismlx-icon-button',
-            key: 'outline-toggle',
-            'aria-label': tr(t, outlineOpen ? 'outlineHide' : 'outlineShow'),
-            title: tr(t, outlineOpen ? 'outlineHide' : 'outlineShow'),
-            'aria-pressed': outlineOpen ? 'true' : 'false',
-            onClick: toggleOutline,
-          }, glyph('outline', 15)),
-          h('button', {
-            type: 'button',
-            className: 'prismlx-icon-button',
-            key: 'preview-toggle',
-            'aria-label': tr(t, preview ? 'viewPreviewHide' : 'viewPreviewShow'),
-            title: tr(t, preview ? 'viewPreviewHide' : 'viewPreviewShow'),
-            'aria-pressed': preview ? 'true' : 'false',
-            onClick: togglePreview,
-          }, glyph('eye', 15)),
+          h('div', { className: 'prismlx-panel-actions', key: 'actions' }, [
+            dirty
+              ? h('button', {
+                type: 'button',
+                className: 'prismlx-save-button',
+                key: 'save',
+                'aria-label': tr(t, 'saveHint'),
+                title: tr(t, 'saveHint'),
+                onClick: saveSourceFile,
+              }, glyph('save', 14))
+              : null,
+            !empty && source.status === 'ready'
+              ? h('button', {
+                type: 'button',
+                className: 'prismlx-icon-button',
+                key: 'compile',
+                'aria-label': tr(t, 'compile'),
+                title: tr(t, 'compile'),
+                onClick: () => (dirty ? saveSourceFile() : setAttempt(value => value + 1)),
+              }, glyph('play', 14))
+              : null,
+            h('button', {
+              type: 'button',
+              className: 'prismlx-icon-button',
+              key: 'outline-toggle',
+              'aria-label': tr(t, outlineOpen ? 'outlineHide' : 'outlineShow'),
+              title: tr(t, outlineOpen ? 'outlineHide' : 'outlineShow'),
+              'aria-pressed': outlineOpen ? 'true' : 'false',
+              onClick: toggleOutline,
+            }, glyph('outline', 15)),
+            h('button', {
+              type: 'button',
+              className: 'prismlx-icon-button',
+              key: 'preview-toggle',
+              'aria-label': tr(t, preview ? 'viewPreviewHide' : 'viewPreviewShow'),
+              title: tr(t, preview ? 'viewPreviewHide' : 'viewPreviewShow'),
+              'aria-pressed': preview ? 'true' : 'false',
+              onClick: togglePreview,
+            }, glyph('eye', 15)),
+          ]),
         ]),
         empty
           ? h('div', { className: 'prismlx-panel-blank', key: 'empty' }, [

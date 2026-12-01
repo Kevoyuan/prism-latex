@@ -6,8 +6,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Unified surface polish across the `LaTeX` view and right sidebar**: both panes now share one
+  host-aware token ramp (`--prism-*`) for toolbars, headers and the Outline rail, paired with a
+  unified obsidian editor surface (`#111317`, removing the mismatched `#000` gutter void). The
+  `LaTeX` view header aligns to the sidebar toolbar height with a bottom hairline, a `·` subtitle
+  separator, and direct Save (when dirty) and Compile buttons. The engine `<select>` now shows a
+  chevron, the floating zoom pill drops the duplicate compile time in favor of frosted glass styling
+  and SVG zoom glyphs, multi-page previews show subtle page indices, and the recompiling bar carries
+  a subtle refractive prism sweep.
+- **Refreshed `docs/view.png`** to show the updated `LaTeX` view and right sidebar preview.
+
 ### Fixed
 
+- **Vertical caret alignment in the source editor**: locked the textarea, syntax-highlight layer,
+  and gutter to an exact integer-pixel `--prism-line-height`, added bottom/right scroll padding
+  buffers on the highlight and gutter layers so a horizontal scrollbar never clamps `scrollTop`
+  early near the bottom of a file, synced scroll offsets immediately on scroll/resize/zoom, removed
+  italic slant on comments (preventing CJK comment shift), and preserved find/flash decorations when
+  bracket matching is active.
 - **The Install section now leads with the two supported installers** — **Plugins** → **Add plugin**
   in the app, and `dsh plugin --profile <name> add prism-latex` for a profile launched from the CLI.
   The block it replaces pasted a whole `package.json` that listed only this bundle, so copying it
