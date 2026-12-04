@@ -112,6 +112,10 @@ window.__ModuleLoader__.load({
       jumpToSection: 'Jump to {title}',
       outlineLabel: 'Outline',
       outlineEmpty: 'No sections found',
+      outlineNoMatch: 'No sections match this filter',
+      outlineFilter: 'Filter sections',
+      outlineExpand: 'Expand {title}',
+      outlineCollapse: 'Collapse {title}',
       panelDirty: 'Unsaved changes',
       panelSectionCount: '{count} sections',
       chatOpen: 'Ask in chat',
@@ -1309,17 +1313,71 @@ window.__ModuleLoader__.load({
 }
 .prismlx-outline-title {
   flex: 0 0 auto;
-  /* The label rides the top of its own column: on a long document the rows scroll under
-   * it, and the panel's ground keeps them from showing through the text. */
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: 12px 14px 6px;
-  background: var(--dsw-alias-bg-base, #141619);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
   color: var(--dsw-alias-label-secondary, #8d96a5);
   font-size: 11px;
   font-weight: 500;
   letter-spacing: .01em;
+}
+.prismlx-outline-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prismlx-outline-count {
+  flex: 0 0 auto;
+  color: var(--dsw-alias-label-secondary, #8d96a5);
+  font-variant-numeric: tabular-nums;
+  opacity: .72;
+}
+/* The label and the filter ride the top of the column together: on a long document the
+ * rows scroll under them, and the panel's ground keeps them from showing through. */
+.prismlx-outline-head {
+  flex: 0 0 auto;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 12px 8px;
+  background: var(--dsw-alias-bg-base, #141619);
+}
+.prismlx-outline-filter {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.prismlx-outline-filter-icon {
+  position: absolute;
+  left: 8px;
+  display: flex;
+  color: var(--dsw-alias-label-secondary, #8d96a5);
+  pointer-events: none;
+}
+.prismlx-outline-filter-input {
+  appearance: none;
+  width: 100%;
+  box-sizing: border-box;
+  height: 26px;
+  padding: 0 8px 0 26px;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, .08));
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .08));
+  color: var(--dsw-alias-label-primary, #d4d8e0);
+  font: inherit;
+  font-size: 12px;
+}
+.prismlx-outline-filter-input::placeholder {
+  color: var(--dsw-alias-label-secondary, #8d96a5);
+}
+.prismlx-outline-filter-input:focus-visible {
+  outline: 2px solid var(--prism-accent, #5b9cf6);
+  outline-offset: -1px;
 }
 .prismlx-outline-empty {
   padding: 8px 14px;
@@ -1327,56 +1385,87 @@ window.__ModuleLoader__.load({
   font-size: 12px;
   line-height: 1.5;
 }
-.prismlx-outline-row {
-  appearance: none;
+/* One row per section: the twist and the title sit side by side, and the row's own depth
+ * is the wrapper's left padding, so the title never starts at a different x per level. */
+.prismlx-outline-item {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  box-sizing: border-box;
+  padding: 0 6px;
+}
+/* A little air between top-level groups; no hairline per row. */
+.prismlx-outline-item[data-depth="0"] + .prismlx-outline-item[data-depth="0"] {
+  margin-top: 6px;
+}
+.prismlx-outline-twist,
+.prismlx-outline-twist-spacer {
+  flex: 0 0 16px;
+  width: 16px;
   display: flex;
   align-items: center;
-  gap: 9px;
-  width: calc(100% - 10px);
-  margin: 0 5px;
+  justify-content: center;
+}
+.prismlx-outline-twist {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #8d96a5);
+  cursor: pointer;
+  transition: color .12s ease, background-color .12s ease;
+}
+.prismlx-outline-twist:hover {
+  color: var(--dsw-alias-label-primary, #e6e8ea);
+  background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .12));
+}
+.prismlx-outline-twist:focus-visible {
+  outline: 2px solid var(--prism-accent, #5b9cf6);
+  outline-offset: -2px;
+}
+.prismlx-outline-row {
+  appearance: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: block;
   box-sizing: border-box;
-  padding: 5px 9px;
+  padding: 4px 8px;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--dsw-alias-label-primary, #d4d8e0);
   font: inherit;
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.4;
   text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
   cursor: pointer;
   transition: background-color .12s ease, color .12s ease;
 }
-.prismlx-outline-row[data-level="4"],
+/* Weight and colour carry the hierarchy; a long title wraps to a second line instead of
+ * dying on an ellipsis, which is what made a 90-section rail unreadable. */
+.prismlx-outline-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.prismlx-outline-row[data-level="1"],
+.prismlx-outline-row[data-level="2"] {
+  color: var(--dsw-alias-label-primary, #f0f2f5);
+  font-weight: 600;
+}
+.prismlx-outline-row[data-level="3"] {
+  font-weight: 500;
+}
+.prismlx-outline-row[data-level="4"] {
+  color: var(--dsw-alias-label-secondary, #a3acbb);
+}
 .prismlx-outline-row[data-level="5"],
 .prismlx-outline-row[data-level="6"] {
   color: var(--dsw-alias-label-secondary, #8d96a5);
-}
-.prismlx-outline-rail {
-  flex: 0 0 2px;
-  align-self: stretch;
-  min-height: 12px;
-  margin: 1px 0;
-  border-radius: 1px;
-  background: currentColor;
-  opacity: .28;
-  transition: opacity .12s ease, background-color .12s ease;
-}
-.prismlx-outline-row:hover .prismlx-outline-rail {
-  opacity: .55;
-}
-.prismlx-outline-row[data-active="true"] .prismlx-outline-rail {
-  background: var(--prism-accent, #5b9cf6);
-  opacity: 1;
-}
-.prismlx-outline-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 11.5px;
 }
 .prismlx-outline-row:hover {
   background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .12));
@@ -1386,10 +1475,18 @@ window.__ModuleLoader__.load({
   outline: 2px solid var(--prism-accent, #5b9cf6);
   outline-offset: -2px;
 }
+/* The current section is the one accent in the column: a 2px inset bar, not a rail on
+ * every row. */
 .prismlx-outline-row[data-active="true"] {
   color: var(--dsw-alias-label-primary, #f0f2f5);
   background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .16));
-  font-weight: 500;
+  box-shadow: inset 2px 0 0 var(--prism-accent, #5b9cf6);
+}
+@media (prefers-reduced-motion: reduce) {
+  .prismlx-outline-row,
+  .prismlx-outline-twist {
+    transition: none;
+  }
 }
 .prismlx-workspace[data-preview="false"] .prismlx-editor-pane {
   flex: 1 1 100%;
@@ -1878,6 +1975,15 @@ window.__ModuleLoader__.load({
         })
       }
       return sections
+    }
+
+    /**
+     * Identity of one outline entry for the collapse state. The source line survives an
+     * edit above it far better than the title, and the set is dropped when the document
+     * changes, so a stale key can never hide an unrelated section for long.
+     */
+    function outlineKey(entry) {
+      return String(entry.line)
     }
 
     /** Offset of the first character of a 1-based line, clamped to the document. */
@@ -2786,6 +2892,18 @@ window.__ModuleLoader__.load({
           key: 'chevron',
           d: name === 'up' ? 'M6.5 14.5 12 9.2l5.5 5.3' : 'M6.5 9.5 12 14.8l5.5-5.3',
         }))
+      }
+      if (name === 'right' || name === 'left') {
+        return h('svg', { ...frame, key: 'glyph' }, h('path', {
+          key: 'chevron',
+          d: name === 'right' ? 'M9.6 6.4 15 12l-5.4 5.6' : 'M14.4 6.4 9 12l5.4 5.6',
+        }))
+      }
+      if (name === 'search') {
+        return h('svg', { ...frame, key: 'glyph' }, [
+          h('circle', { key: 'lens', cx: 10.8, cy: 10.8, r: 5.9 }),
+          h('path', { key: 'handle', d: 'M15.2 15.2 19.8 19.8' }),
+        ])
       }
       if (name === 'close') {
         return h('svg', { ...frame, key: 'glyph' }, [
@@ -4318,6 +4436,11 @@ window.__ModuleLoader__.load({
     const OUTLINE_WIDTH_MIN = 140
     const OUTLINE_WIDTH_MAX = 360
 
+    /** A short outline needs no filter; a long one is unusable without it. */
+    const OUTLINE_FILTER_MIN = 8
+    /** Indentation stops growing here, so a deep tree keeps a readable title column. */
+    const OUTLINE_DEPTH_MAX = 6
+
     /** @returns the next outline width, clamped to the supported range. */
     function clampOutlineWidth(value) {
       const parsed = Number(value)
@@ -5181,6 +5304,10 @@ window.__ModuleLoader__.load({
       const [codeFont, setCodeFont] = useState(() => readCodeFont())
       // Height of the shell's composer where it overlaps this view; 0 when it does not.
       const [composerInset, setComposerInset] = useState(0)
+      // Outline folding and filtering. Both belong to one document at a time; the effect
+      // below drops them when another file is adopted.
+      const [outlineQuery, setOutlineQuery] = useState('')
+      const [collapsed, setCollapsed] = useState(() => new Set())
       const docRef = useRef(null)
       const rootRef = useRef(null)
       const outlineRef = useRef(null)
@@ -5434,7 +5561,79 @@ window.__ModuleLoader__.load({
           .catch(() => setDraft(text))
       }
 
-      const outline = source.status === 'ready' ? collectSections(source.text) : []
+      const outline = useMemo(
+        () => (source.status === 'ready' ? collectSections(source.text) : []),
+        [source],
+      )
+      // Parent and depth of every section, from the levels themselves: a document that
+      // starts at \subsection must not be indented as if it were a chapter's child.
+      const outlineTree = useMemo(() => {
+        const parents = []
+        const depths = []
+        const stack = []
+        for (let index = 0; index < outline.length; index += 1) {
+          const level = outline[index].level
+          while (stack.length > 0 && outline[stack[stack.length - 1]].level >= level) stack.pop()
+          const parent = stack.length > 0 ? stack[stack.length - 1] : -1
+          parents.push(parent)
+          depths.push(parent === -1 ? 0 : depths[parent] + 1)
+          stack.push(index)
+        }
+        const hasChildren = outline.map((entry, index) => index + 1 < outline.length
+          && outline[index + 1].level > entry.level)
+        return { parents, depths, hasChildren }
+      }, [outline])
+      // The rows on screen. Folding hides a section's descendants; a filter keeps every
+      // match plus the ancestors that give it context, and ignores folding entirely.
+      const outlineRows = useMemo(() => {
+        const query = outlineQuery.trim().toLowerCase()
+        const { parents, depths, hasChildren } = outlineTree
+        const visible = new Array(outline.length).fill(false)
+        if (query === '') {
+          for (let index = 0; index < outline.length; index += 1) {
+            let cursor = parents[index]
+            let hidden = false
+            while (cursor !== -1) {
+              if (collapsed.has(outlineKey(outline[cursor]))) {
+                hidden = true
+                break
+              }
+              cursor = parents[cursor]
+            }
+            visible[index] = !hidden
+          }
+        } else {
+          for (let index = 0; index < outline.length; index += 1) {
+            if (!outline[index].title.toLowerCase().includes(query)) continue
+            visible[index] = true
+            let cursor = parents[index]
+            while (cursor !== -1 && !visible[cursor]) {
+              visible[cursor] = true
+              cursor = parents[cursor]
+            }
+          }
+        }
+        const rows = []
+        for (let index = 0; index < outline.length; index += 1) {
+          if (!visible[index]) continue
+          rows.push({
+            index,
+            entry: outline[index],
+            depth: depths[index],
+            hasChildren: hasChildren[index],
+            collapsed: collapsed.has(outlineKey(outline[index])),
+          })
+        }
+        return rows
+      }, [outline, outlineTree, outlineQuery, collapsed])
+      // Folding and filtering describe one document; another file starts clean.
+      const outlineDocRef = useRef(selected)
+      useEffect(() => {
+        if (outlineDocRef.current === selected) return
+        outlineDocRef.current = selected
+        setCollapsed(new Set())
+        setOutlineQuery('')
+      }, [selected])
       // Only an index reported for the document on screen and still inside the current
       // Outline may mark a row; a shorter file, a stale index or another path means none.
       const activeOutlineIndex = activeSection !== undefined
@@ -5444,6 +5643,25 @@ window.__ModuleLoader__.load({
         && activeSection.index < outline.length
         ? activeSection.index
         : -1
+      // The caret may land inside a folded section; opening its ancestors is what keeps
+      // the marked row on screen.
+      useEffect(() => {
+        if (activeOutlineIndex < 0) return
+        setCollapsed(previous => {
+          if (previous.size === 0) return previous
+          let next = previous
+          let cursor = outlineTree.parents[activeOutlineIndex]
+          while (cursor !== -1) {
+            const key = outlineKey(outline[cursor])
+            if (next.has(key)) {
+              if (next === previous) next = new Set(previous)
+              next.delete(key)
+            }
+            cursor = outlineTree.parents[cursor]
+          }
+          return next
+        })
+      }, [activeOutlineIndex, outline, outlineTree])
       // A long Outline scrolls its own box, so the marked row can sit outside it and the
       // rail stops saying where you are. Nudge only that box, and only when the row is
       // out of sight: the editor's scroll must never move it, and neither must the user's.
@@ -5452,11 +5670,32 @@ window.__ModuleLoader__.load({
         if (box === null || box === undefined) return
         const row = typeof box.querySelector === 'function' ? box.querySelector('[data-active="true"]') : undefined
         if (row === null || row === undefined) return
-        const top = row.offsetTop
-        const bottom = top + row.offsetHeight
-        if (top < box.scrollTop) box.scrollTop = top
-        else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight
-      }, [activeOutlineIndex])
+        // The sticky head covers the top of the box, so a row scrolled to the very top
+        // would sit underneath it.
+        const head = typeof box.querySelector === 'function' ? box.querySelector('.prismlx-outline-head') : undefined
+        const covered = head !== null && head !== undefined && Number.isFinite(head.offsetHeight)
+          ? head.offsetHeight
+          : 0
+        const rowBox = typeof row.getBoundingClientRect === 'function' ? row.getBoundingClientRect() : undefined
+        const boxBox = typeof box.getBoundingClientRect === 'function' ? box.getBoundingClientRect() : undefined
+        const top = rowBox !== undefined && boxBox !== undefined
+          ? rowBox.top - boxBox.top + box.scrollTop
+          : row.offsetTop
+        const height = rowBox !== undefined ? rowBox.height : row.offsetHeight
+        if (!Number.isFinite(top) || !Number.isFinite(height)) return
+        const bottom = top + height
+        if (top - covered < box.scrollTop) box.scrollTop = Math.max(0, top - covered - 4)
+        else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight + 4
+      }, [activeOutlineIndex, outlineRows])
+      const toggleOutlineRow = index => {
+        const key = outlineKey(outline[index])
+        setCollapsed(previous => {
+          const next = new Set(previous)
+          if (next.has(key)) next.delete(key)
+          else next.add(key)
+          return next
+        })
+      }
       const sourceLine = idx => {
         if (source.status !== 'ready') return
         // Mark the target immediately: the jump scrolls the editor and its callback then
@@ -5900,23 +6139,61 @@ window.__ModuleLoader__.load({
                 role: 'navigation',
                 ref: node => { outlineRef.current = node },
               }, [
-                h('div', { className: 'prismlx-outline-title', key: 'label' }, tr(t, 'outlineLabel')),
+                h('div', { className: 'prismlx-outline-head', key: 'head' }, [
+                  h('div', { className: 'prismlx-outline-title', key: 'label' }, [
+                    h('span', { key: 'name', className: 'prismlx-outline-name' }, tr(t, 'outlineLabel')),
+                    h('span', { key: 'count', className: 'prismlx-outline-count' }, String(outline.length)),
+                  ]),
+                  outline.length > OUTLINE_FILTER_MIN
+                    ? h('label', { className: 'prismlx-outline-filter', key: 'filter' }, [
+                      h('span', { key: 'icon', className: 'prismlx-outline-filter-icon' }, glyph('search', 12)),
+                      h('input', {
+                        key: 'input',
+                        type: 'search',
+                        className: 'prismlx-outline-filter-input',
+                        value: outlineQuery,
+                        placeholder: tr(t, 'outlineFilter'),
+                        'aria-label': tr(t, 'outlineFilter'),
+                        onChange: event => setOutlineQuery(event.target.value),
+                      }),
+                    ])
+                    : null,
+                ]),
                 outline.length === 0
                   ? h('div', { className: 'prismlx-outline-empty', key: 'empty' }, tr(t, 'outlineEmpty'))
-                  : outline.map((entry, index) => h('button', {
-                    type: 'button',
-                    key: `${entry.line}:${entry.title}`,
-                    className: 'prismlx-outline-row',
-                    style: { paddingLeft: `${(entry.level - 3) * 12 + 10}px` },
-                    title: entry.title,
-                    'data-level': String(entry.level),
-                    'aria-current': activeOutlineIndex === index ? 'true' : undefined,
-                    'data-active': activeOutlineIndex === index ? 'true' : 'false',
-                    onClick: () => sourceLine(index),
-                  }, [
-                    h('span', { key: 'rail', className: 'prismlx-outline-rail', 'aria-hidden': 'true' }),
-                    h('span', { key: 'text', className: 'prismlx-outline-text' }, entry.title),
-                  ])),
+                  : outlineRows.length === 0
+                    ? h('div', { className: 'prismlx-outline-empty', key: 'nomatch' }, tr(t, 'outlineNoMatch'))
+                    : outlineRows.map(({ index, entry, depth, hasChildren, collapsed: folded }) => h('div', {
+                      className: 'prismlx-outline-item',
+                      key: `${entry.line}:${entry.title}`,
+                      'data-depth': String(depth),
+                      style: { paddingLeft: `${6 + Math.min(depth, OUTLINE_DEPTH_MAX) * 12}px` },
+                    }, [
+                      hasChildren
+                        ? h('button', {
+                          type: 'button',
+                          key: 'twist',
+                          className: 'prismlx-outline-twist',
+                          'aria-label': tr(t, folded ? 'outlineExpand' : 'outlineCollapse', { title: entry.title }),
+                          'aria-expanded': folded ? 'false' : 'true',
+                          onClick: () => toggleOutlineRow(index),
+                        }, glyph(folded ? 'right' : 'down', 12))
+                        : h('span', {
+                          key: 'spacer',
+                          className: 'prismlx-outline-twist-spacer',
+                          'aria-hidden': 'true',
+                        }),
+                      h('button', {
+                        type: 'button',
+                        key: 'row',
+                        className: 'prismlx-outline-row',
+                        title: entry.title,
+                        'data-level': String(entry.level),
+                        'aria-current': activeOutlineIndex === index ? 'true' : undefined,
+                        'data-active': activeOutlineIndex === index ? 'true' : 'false',
+                        onClick: () => sourceLine(index),
+                      }, h('span', { key: 'text', className: 'prismlx-outline-text' }, entry.title)),
+                    ])),
               ])
               : null,
             outlineOpen

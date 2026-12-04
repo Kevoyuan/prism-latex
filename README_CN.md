@@ -40,7 +40,7 @@ dsh plugin --profile web add prism-latex
 | | |
 |---|---|
 | **右侧栏 tab** | 阅读面。编译你打开的文件；页面栈、适应宽度与最高 300% 缩放、引擎选择、Preview / Source / Side by side、下载 PDF，报错带可点的行号。 |
-| **`LaTeX` 视图** | 写作面。大纲栏（可拖宽、可隐藏）、带 LaTeX 高亮的编辑器、眼睛开关后的可选预览，下面是 shell 原生 composer。 |
+| **`LaTeX` 视图** | 写作面。大纲栏（可拖宽、可隐藏、可折叠、可筛选）、带 LaTeX 高亮的编辑器、眼睛开关后的可选预览，下面是 shell 原生 composer。 |
 
 ## 快捷键
 

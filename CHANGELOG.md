@@ -8,6 +8,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **The Outline rail reads as a document tree**: the per-row marker rail is gone, so the column no
+  longer shows ninety identical bars. Hierarchy now comes from the tree itself: indentation follows
+  the real nesting depth (a document that starts at `\subsection` is no longer indented as a chapter
+  child), parts and chapters are heavier, subsections and paragraphs step down in weight, colour and
+  size. A long title wraps to a second line instead of dying on an ellipsis, top-level groups get a
+  little air between them, and the current section is the only accent in the column (a 2px inset bar
+  on its row). The sticky header now carries the section count, and the header and rows scroll
+  against each other without the marked row hiding underneath the header.
+- **The Outline folds and filters**: every section that has children gets a twist, so a ninety-section
+  document can be collapsed to its top level; a filter field appears once a document has more than
+  eight sections and keeps each match together with the ancestors that give it context. Folding and
+  filtering are dropped when another file is adopted, and the caret opening a folded section unfolds
+  its ancestors so the marked row is always on screen.
 - **Unified surface polish across the `LaTeX` view and right sidebar**: both panes now share one
   host-aware token ramp (`--prism-*`) for toolbars, headers and the Outline rail, paired with a
   unified obsidian editor surface (`#111317`, removing the mismatched `#000` gutter void). The
