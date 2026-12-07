@@ -13,6 +13,7 @@
  */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { EventEmitter } from 'node:events'
+import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -39,11 +40,15 @@ function section(title) {
 const ORIGIN = 'http://127.0.0.1:61896'
 
 /** Collect the routes and effects a plugin registers against a stand-in context. */
-function fakeContext() {
+function fakeContext(sessionRoots = { 'smoke-session': root }) {
   const routes = new Map()
   const services = new Map([
-    ['sessions', { get: id => (id === 'smoke-session' ? { header: { cwd: root } } : undefined) }],
-    ['sandboxPolicy', { workspaceRoot: root }],
+    ['sessions', {
+      get: id => (Object.prototype.hasOwnProperty.call(sessionRoots, id)
+        ? { header: { cwd: sessionRoots[id] } }
+        : undefined),
+    }],
+    ['sandboxPolicy', { workspaceRoot: Object.values(sessionRoots)[0] }],
   ])
   return {
     routes,
@@ -80,6 +85,21 @@ function hasLatexmk() {
     .filter(entry => entry !== '')
   directories.push('/Library/TeX/texbin', '/opt/homebrew/bin', '/usr/local/bin')
   return directories.some(directory => existsSync(join(directory, 'latexmk')))
+}
+
+/** True when `kpsewhich` finds a TeX package; the shell-escape section needs standalone + tikz. */
+function hasTexPackage(name) {
+  const binaries = ['kpsewhich', '/Library/TeX/texbin/kpsewhich', '/usr/local/bin/kpsewhich']
+  for (const binary of binaries) {
+    let run
+    try {
+      run = spawnSync(binary, [name], { encoding: 'utf8' })
+    } catch {
+      continue
+    }
+    if (run.status === 0 && String(run.stdout ?? '').trim() !== '') return true
+  }
+  return false
 }
 
 /**
@@ -124,6 +144,9 @@ async function pdfText(route, url) {
 }
 
 async function main() {
+  const trustTempDir = mkdtempSync(join(tmpdir(), 'dsh-prismlx-trust-'))
+  const trustStorePath = join(trustTempDir, 'trusted-workspaces.json')
+  try {
   section('module shape')
   const module = await import(pathToFileURL(join(root, 'src/host.js')).href)
   check('exports apply()', typeof module.apply === 'function')
@@ -132,7 +155,7 @@ async function main() {
 
   section('route registration')
   const ctx = fakeContext()
-  module.apply(ctx, { dpi: 144 })
+  module.apply(ctx, { dpi: 144, trustStorePath })
   const render = ctx.routes.get('/api/prism-latex/render')
   const pdf = ctx.routes.get('/api/prism-latex/pdf')
   check('render route registered', render !== undefined)
@@ -143,7 +166,9 @@ async function main() {
   check('source route registered', source !== undefined)
   const write = ctx.routes.get('/api/prism-latex/write')
   check('write route registered', write !== undefined)
-  if (render === undefined || pdf === undefined) return
+  const trust = ctx.routes.get('/api/prism-latex/trust')
+  check('trust route registered', trust !== undefined)
+  if (render === undefined || pdf === undefined || trust === undefined) return
 
   section('render demo/example.tex')
   const started = Date.now()
@@ -408,8 +433,228 @@ async function main() {
     rmSync(scratch, { recursive: true, force: true })
   }
 
+  section('failure text (parseLogFailure)')
+  {
+    // The document does not have to exist: the parser only reads the log it is given.
+    const document = join(root, 'demo', 'main.tex')
+    const packageTreeError = [
+      '(/usr/local/texlive/2022/texmf-dist/tex/latex/l3kernel/expl3.sty',
+      'Package: expl3 2022-11-02 L3 programming layer (loader)',
+      '',
+      '/usr/local/texlive/2022/texmf-dist/tex/latex/l3kernel/expl3.sty:77: Package ior',
+      ' Error: Cannot run piped system commands.',
+      '',
+      'For immediate help type H <return>.',
+      ' ...                                              ',
+      'l.77      \\ExplLoaderFileDate{expl3.sty}}',
+      '                                         % ',
+    ].join('\n')
+    const tree = module.parseLogFailure(packageTreeError, '', document)
+    check('a package-tree error keeps its file and the stitched message',
+      tree.message === 'l3kernel/expl3.sty:77: Package ior Error: Cannot run piped system commands.',
+      JSON.stringify(tree))
+    check('a package-tree error offers no document line to jump to', tree.line === undefined,
+      String(tree.line))
+
+    const withDocumentError = `${packageTreeError}\n${[
+      './main.tex:236: Package standalone Error: Shell escape needed to create graphic',
+      "! Use the '-shell-escape' option..",
+      'l.236 \\includestandalone[width=0.59\\linewidth]{img/tikz/infographic/client_abstract}',
+    ].join('\n')}`
+    const documentFirst = module.parseLogFailure(withDocumentError, '', document)
+    check('an error in the document outranks one in the TeX tree', documentFirst.line === 236,
+      JSON.stringify(documentFirst))
+    check('the wrapped help line is stitched back on',
+      documentFirst.message?.includes("Use the '-shell-escape' option.") === true,
+      String(documentFirst.message))
+
+    const part = module.parseLogFailure([
+      './img/tikz/infographic/client_abstract.tex:26: Package PGF Math Error: Unknown ',
+      "operator `o' or `of' (in '9mm of corpus').",
+      '',
+      'See the PGF Math package documentation for explanation.',
+    ].join('\n'), '', document)
+    check('an \\input-ed part is named in the message', part.message?.startsWith(
+      './img/tikz/infographic/client_abstract.tex:26: Package PGF Math Error: Unknown operator') === true,
+      String(part.message))
+    check('an \\input-ed part is not a jump target in this document', part.line === undefined,
+      String(part.line))
+
+    const tail = module.parseLogFailure('', 'This is pdfTeX\nLatexmk: noise\n! Emergency stop.', document)
+    check('a log without file:line falls back to its tail', tail.message === '! Emergency stop.',
+      JSON.stringify(tail))
+  }
+
+  section('shell escape mode')
+  if (!hasTexPackage('standalone.sty') || !hasTexPackage('tikz.sty')) {
+    console.log('  skip  standalone/tikz are not installed; the shell-escape modes are not exercised')
+  } else {
+    // `\includestandalone` in buildnew mode compiles the figure in a child process, which
+    // is exactly what `-no-shell-escape` forbids — the case the mode exists for.
+    const figureName = `.smoke-figure-${process.pid}`
+    const mainName = `.smoke-standalone-${process.pid}`
+    const figurePath = join(root, 'demo', `${figureName}.tex`)
+    const mainPath = join(root, 'demo', `${mainName}.tex`)
+    writeFileSync(figurePath, [
+      '\\documentclass[tikz,border=2pt]{standalone}',
+      '\\begin{document}\\begin{tikzpicture}\\draw(0,0)--(1,1);\\end{tikzpicture}\\end{document}',
+      '',
+    ].join('\n'))
+    writeFileSync(mainPath, [
+      '\\documentclass{article}',
+      '\\usepackage[mode=buildnew]{standalone}',
+      '\\usepackage{tikz}',
+      '\\begin{document}',
+      `\\includestandalone[width=3cm]{${figureName}}`,
+      '\\end{document}',
+      '',
+    ].join('\n'))
+    const requestWith = async (config, extraQuery = {}, sessionRoots = { 'smoke-session': root }, sessionId = 'smoke-session', docPath = `demo/${mainName}.tex`) => {
+      // buildnew mode only rebuilds when the .tex is newer than the built figure, so a
+      // figure left behind by an earlier run would hide the mode under test.
+      rmSync(join(root, 'demo', `${figureName}.pdf`), { force: true })
+      const context = fakeContext(sessionRoots)
+      module.apply(context, { trustStorePath, ...config })
+      const route = context.routes.get('/api/prism-latex/render')
+      const response = await route.resource(new Request(renderUrl({
+        session: sessionId, path: docPath, ...extraQuery,
+      })))
+      return {
+        body: await response.json(),
+        context,
+        pdfRoute: context.routes.get('/api/prism-latex/pdf'),
+        trustRoute: context.routes.get('/api/prism-latex/trust'),
+      }
+    }
+    const compileWith = async (config, extraQuery) => (await requestWith(config, extraQuery)).body
+    const postTrust = (trustRoute, payload, options = {}) => new Promise(resolve => {
+      const req = new EventEmitter()
+      req.method = options.method ?? 'POST'
+      req.headers = options.headers ?? { host: '127.0.0.1:1', 'content-type': 'application/json' }
+      req.url = '/api/prism-latex/trust'
+      const res = {
+        writeHead(status) { this.status = status },
+        end(body) { resolve({ status: this.status, body: JSON.parse(body) }) },
+      }
+      trustRoute.handler(req, res)
+      if (options.rawBody !== undefined) {
+        req.emit('data', Buffer.from(options.rawBody, 'utf8'))
+        req.emit('end')
+      } else if (req.method === 'POST') {
+        req.emit('data', Buffer.from(JSON.stringify(payload), 'utf8'))
+        req.emit('end')
+      }
+    })
+    const otherDir = mkdtempSync(join(tmpdir(), 'dsh-prismlx-other-'))
+    try {
+      const disabled = await compileWith({ dpi: 144 })
+      check('the default mode refuses to build a figure', disabled.ok === false,
+        JSON.stringify(disabled).slice(0, 300))
+      check('the refusal names shell escape and the document line',
+        /shell-escape/i.test(disabled.error?.message ?? '') && Number.isInteger(disabled.error?.line),
+        JSON.stringify(disabled.error))
+      check('the default refusal flags shellEscapeNeeded and untrusted workspace',
+        disabled.error?.shellEscapeNeeded === true
+        && disabled.error?.trustedWorkspace === false
+        && disabled.error?.shellEscapeFromConfig === false
+        && typeof disabled.error?.workspaceName === 'string',
+        JSON.stringify(disabled.error))
+
+      const byQuery = await compileWith({ dpi: 144 }, { shellEscape: 'enabled' })
+      check('GET shellEscape=enabled query cannot bypass workspace trust',
+        byQuery.ok === false && byQuery.error?.trustedWorkspace === false,
+        JSON.stringify(byQuery).slice(0, 300))
+
+      const unknown = await compileWith({ dpi: 144, shellEscape: 'yes-please' })
+      check('an unknown mode falls back to disabled', unknown.ok === false,
+        JSON.stringify(unknown).slice(0, 200))
+
+      const crossSiteTrust = await postTrust(trust, { session: 'smoke-session', trusted: true }, {
+        headers: { host: '127.0.0.1:1', origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' },
+      })
+      check('trust route rejects cross-site origin 403', crossSiteTrust.status === 403,
+        String(crossSiteTrust.status))
+
+      const getTrust = await postTrust(trust, null, { method: 'GET' })
+      check('trust route rejects GET 405', getTrust.status === 405, String(getTrust.status))
+
+      const badTrust = await postTrust(trust, { session: 'smoke-session', trusted: 'yes' })
+      check('trust route rejects non-boolean trusted 400', badTrust.status === 400, String(badTrust.status))
+
+      const granted = await postTrust(trust, { session: 'smoke-session', trusted: true })
+      check('trust route grants workspace trust 200',
+        granted.status === 200 && granted.body.ok === true
+        && granted.body.trustedWorkspace === true && granted.body.shellEscape === 'enabled',
+        JSON.stringify(granted))
+      check('trust store file written on disk', existsSync(trustStorePath), trustStorePath)
+
+      // A brand-new Host instance and a different session pointing at the same workspace
+      // inherit the persisted workspace trust automatically.
+      const sessionRoots = { 'smoke-session': root, 'new-session': root, 'other-session': otherDir }
+      const persisted = await requestWith({ dpi: 144 }, {}, sessionRoots, 'new-session', `demo/${mainName}.tex`)
+      check('fresh Host instance honours persisted workspace trust across sessions',
+        persisted.body.ok === true
+        && persisted.body.trustedWorkspace === true
+        && persisted.body.shellEscape === 'enabled',
+        JSON.stringify(persisted.body).slice(0, 300))
+      const pdfRes = await persisted.pdfRoute.resource(new Request(`${ORIGIN}/${persisted.body.pdfUrl}`))
+      const pdfHeader = Buffer.from(await pdfRes.arrayBuffer()).subarray(0, 5).toString('latin1')
+      check('pdf route with trusted workspace returns PDF bytes',
+        pdfRes.status === 200 && pdfHeader === '%PDF-', `${pdfRes.status} ${pdfHeader}`)
+
+      // An unrelated workspace directory using the same trust store remains untrusted.
+      writeFileSync(join(otherDir, `${figureName}.tex`), [
+        '\\documentclass[tikz,border=2pt]{standalone}',
+        '\\begin{document}\\begin{tikzpicture}\\draw(0,0)--(1,1);\\end{tikzpicture}\\end{document}',
+        '',
+      ].join('\n'))
+      writeFileSync(join(otherDir, `${mainName}.tex`), [
+        '\\documentclass{article}',
+        '\\usepackage[mode=buildnew]{standalone}',
+        '\\usepackage{tikz}',
+        '\\begin{document}',
+        `\\includestandalone[width=3cm]{${figureName}}`,
+        '\\end{document}',
+        '',
+      ].join('\n'))
+      const otherRender = persisted.context.routes.get('/api/prism-latex/render')
+      const otherResponse = await otherRender.resource(new Request(renderUrl({
+        session: 'other-session', path: `${mainName}.tex`,
+      })))
+      const otherBody = await otherResponse.json()
+      check('unrelated workspace stays untrusted in the same Host',
+        otherBody.ok === false && otherBody.error?.trustedWorkspace === false
+        && otherBody.error?.shellEscapeNeeded === true,
+        JSON.stringify(otherBody).slice(0, 300))
+
+      const revoked = await postTrust(trust, { session: 'smoke-session', trusted: false })
+      check('trust route revokes workspace trust',
+        revoked.status === 200 && revoked.body.trustedWorkspace === false && revoked.body.shellEscape === 'disabled',
+        JSON.stringify(revoked))
+
+      const afterRevoke = await compileWith({ dpi: 144 })
+      check('revoked workspace refuses shell-escape again',
+        afterRevoke.ok === false && afterRevoke.error?.trustedWorkspace === false,
+        JSON.stringify(afterRevoke).slice(0, 200))
+
+      const enabled = await compileWith({ dpi: 144, shellEscape: 'enabled' })
+      check('shellEscape: enabled config builds the figure with shellEscapeFromConfig',
+        enabled.ok === true && enabled.shellEscapeFromConfig === true,
+        JSON.stringify(enabled).slice(0, 300))
+    } finally {
+      rmSync(otherDir, { recursive: true, force: true })
+      for (const extension of ['tex', 'pdf', 'log', 'aux']) {
+        rmSync(join(root, 'demo', `${figureName}.${extension}`), { force: true })
+        rmSync(join(root, 'demo', `${mainName}.${extension}`), { force: true })
+      }
+    }
+  }
+
   section(failures === 0 ? 'PASS — all checks green' : `FAIL — ${failures} check(s) failed`)
   process.exitCode = failures === 0 ? 0 : 1
+  } finally {
+    rmSync(trustTempDir, { recursive: true, force: true })
+  }
 }
 
 await main()

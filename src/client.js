@@ -6,11 +6,12 @@ window.__ModuleLoader__.load({
     const { useEffect, useMemo, useRef, useState } = React
 
     /** Shown in the panel header: which client bundle the page actually loaded. */
-    const CLIENT_BUILD = '0.2.2+latex-tab'
+    const CLIENT_BUILD = '0.3.0+latex-tab'
     const SESSION_RESOURCE_PREFIX = 'dsh-resource://file/session/'
     const ABSOLUTE_RESOURCE_PREFIX = 'dsh-resource://file/absolute/'
     const FIXED_ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3]
     const RENDER_URL = 'api/prism-latex/render'
+    const TRUST_URL = 'api/prism-latex/trust'
     const PAGES_INSET = 24
     const RETRYABLE_CODES = new Set([
       'latex-error', 'network', 'timeout', 'bad-response', 'rasterize-failed', 'internal', 'bad-address',
@@ -129,6 +130,15 @@ window.__ModuleLoader__.load({
       copyError: 'Copy the error',
       sendToChat: 'Send the error to the chat',
       copied: 'Copied',
+      trustWorkspaceOff: 'Trust workspace to allow -shell-escape',
+      trustWorkspaceOffNamed: 'Trust "{name}" to allow -shell-escape',
+      trustWorkspaceOn: 'Trusted workspace (-shell-escape enabled) — click to revoke',
+      trustWorkspaceOnNamed: 'Trusted workspace "{name}" (-shell-escape enabled) — click to revoke',
+      trustWorkspaceConfig: 'Shell escape is enabled in plugin configuration',
+      trustWorkspaceRetry: 'Trust workspace & retry',
+      trustWorkspaceHint: 'Trust this workspace to run TeX with -shell-escape (allows \\write18).',
+      trustWorkspaceHintNamed: 'Trust "{name}" to run TeX with -shell-escape (allows \\write18).',
+      trustWorkspaceFailed: 'Could not update workspace trust',
     }
 
     const ERROR_KEYS = {
@@ -434,9 +444,42 @@ window.__ModuleLoader__.load({
 }
 .prismlx-error-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   margin-top: 2px;
+}
+.prismlx-error-cta {
+  appearance: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px 0 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(201, 138, 27, .40);
+  background: rgba(201, 138, 27, .12);
+  color: #7a4f00;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color .12s ease, border-color .12s ease;
+}
+.prismlx-error-cta:focus-visible {
+  outline: 2px solid var(--prism-accent, var(--dsw-alias-label-primary, #5b9cf6));
+  outline-offset: 1px;
+}
+.prismlx-error-cta:disabled {
+  opacity: .55;
+  cursor: default;
+}
+@media (hover: hover) and (pointer: fine) {
+  .prismlx-error-cta:hover {
+    background: rgba(201, 138, 27, .20);
+    border-color: rgba(201, 138, 27, .55);
+  }
 }
 .prismlx-copied {
   color: var(--dsw-alias-state-success-primary, #2f9e63);
@@ -482,6 +525,17 @@ window.__ModuleLoader__.load({
 .prismlx-icon-button:focus-visible {
   outline: 2px solid var(--prism-accent, var(--dsw-alias-label-primary, #5b9cf6));
   outline-offset: 1px;
+}
+.prismlx-shell-toggle[aria-pressed="true"] {
+  background: rgba(201, 138, 27, .14);
+  color: #8a5a00;
+  box-shadow: inset 0 0 0 1px rgba(201, 138, 27, .36);
+}
+@media (hover: hover) and (pointer: fine) {
+  .prismlx-shell-toggle[aria-pressed="true"]:hover {
+    background: rgba(201, 138, 27, .22);
+    color: #704800;
+  }
 }
 @container (max-width: 520px) {
   .prismlx-pill-meta {
@@ -616,7 +670,8 @@ window.__ModuleLoader__.load({
   outline-offset: 1px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .prismlx-mode { transition: none; }
+  .prismlx-mode,
+  .prismlx-error-cta { transition: none; }
 }
 .prismlx-pane {
   position: relative;
@@ -1600,6 +1655,17 @@ window.__ModuleLoader__.load({
 .prismlx-icon-button:disabled {
   opacity: .42;
 }
+.prismlx-shell-toggle[aria-pressed="true"] {
+  background: rgba(210, 153, 34, .16);
+  color: #f0c36d;
+  box-shadow: inset 0 0 0 1px rgba(210, 153, 34, .38);
+}
+@media (hover: hover) and (pointer: fine) {
+  .prismlx-shell-toggle[aria-pressed="true"]:hover {
+    background: rgba(210, 153, 34, .24);
+    color: #f6d58e;
+  }
+}
 .prismlx-save-button {
   background: var(--prism-accent);
   color: #0b0e14;
@@ -1681,6 +1747,17 @@ window.__ModuleLoader__.load({
 }
 .prismlx-error-actions .prismlx-icon-button {
   color: var(--prism-muted);
+}
+.prismlx-error-cta {
+  background: rgba(210, 153, 34, .16);
+  border-color: rgba(210, 153, 34, .42);
+  color: #f0c36d;
+}
+@media (hover: hover) and (pointer: fine) {
+  .prismlx-error-cta:hover {
+    background: rgba(210, 153, 34, .24);
+    border-color: rgba(210, 153, 34, .58);
+  }
 }
 .prismlx-copied {
   color: var(--prism-ready);
@@ -2035,6 +2112,15 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** Whether a compile failure indicates LaTeX stopped because `-shell-escape` is disabled. */
+    function isShellEscapeError(error) {
+      if (error === null || typeof error !== 'object') return false
+      if (error.shellEscapeNeeded === true) return true
+      if (error.code !== 'latex-error') return false
+      const text = `${typeof error.message === 'string' ? error.message : ''}\n${typeof error.logTail === 'string' ? error.logTail : ''}`
+      return /shell[- ]escape|\\write18[^\n]*(?:disabled|not enabled)|Cannot run piped system commands/i.test(text)
+    }
+
     function describeError(t, error) {
       const code = error !== null && typeof error === 'object' ? error.code : undefined
       const key = ERROR_KEYS[code]
@@ -2178,6 +2264,24 @@ window.__ModuleLoader__.load({
         ]))
       }
       const actions = []
+      if (typeof options?.onTrustWorkspace === 'function'
+        && options?.shellEscapeEnabled !== true
+        && isShellEscapeError(error)) {
+        const hint = typeof options?.workspaceName === 'string' && options.workspaceName !== ''
+          ? tr(t, 'trustWorkspaceHintNamed', { name: options.workspaceName })
+          : tr(t, 'trustWorkspaceHint')
+        actions.push(h('button', {
+          type: 'button',
+          className: 'prismlx-error-cta',
+          key: 'trust-workspace',
+          title: hint,
+          disabled: options?.trustBusy === true,
+          onClick: options.onTrustWorkspace,
+        }, [
+          glyph('shield-check', 13),
+          h('span', { key: 'label' }, tr(t, 'trustWorkspaceRetry')),
+        ]))
+      }
       if (retryable) {
         actions.push(h('button', {
           type: 'button',
@@ -2946,6 +3050,17 @@ window.__ModuleLoader__.load({
           h('path', { key: 'label', d: 'M8.4 19.2v-5.1h7.2v5.1' }),
         ])
       }
+      if (name === 'shield' || name === 'shield-check') {
+        return h('svg', { ...frame, key: 'glyph' }, [
+          h('path', {
+            key: 'outline',
+            d: 'M12 3.2 5.2 6v5.7c0 4.4 2.9 7.8 6.8 9.1 3.9-1.3 6.8-4.7 6.8-9.1V6L12 3.2Z',
+          }),
+          name === 'shield-check'
+            ? h('path', { key: 'check', d: 'M8.8 12.1 11 14.3l4.3-4.5' })
+            : null,
+        ])
+      }
       return h('svg', { ...frame, key: 'glyph' }, [
         h('path', { key: 'arc', d: 'M19.5 12a7.5 7.5 0 1 1-2.2-5.3' }),
         h('path', { key: 'head', d: 'M19.6 4.4v3.9h-3.9' }),
@@ -3203,6 +3318,18 @@ window.__ModuleLoader__.load({
       const [download, setDownload] = useState({ status: 'idle' })
       const [paneWidth, setPaneWidth] = useState(0)
       const [copied, setCopied] = useState(false)
+      const [trust, setTrust] = useState(undefined)
+      const [trustBusy, setTrustBusy] = useState(false)
+
+      useEffect(() => subscribeTrust(record => {
+        if (record.sessionId !== sessionId) return
+        setTrust(record)
+        try {
+          contentRef.current?.reload?.()
+        } catch {
+          /* the owner may already be gone */
+        }
+      }), [sessionId])
 
       const rootRef = useRef(null)
       /** Blob URLs currently shown; replaced generations are revoked after the commit. */
@@ -3316,6 +3443,8 @@ window.__ModuleLoader__.load({
               return
             }
             if (body.ok !== true) {
+              const info = extractTrust(sessionId, body.error)
+              if (info !== undefined) setTrust(info)
               fail(body.error !== undefined && body.error !== null
                 ? body.error
                 : { code: 'bad-request', message: `HTTP ${response.status}` })
@@ -3344,6 +3473,8 @@ window.__ModuleLoader__.load({
 
             const stale = committedRef.current
             committedRef.current = pages.map(page => page.url)
+            const info = extractTrust(sessionId, body)
+            if (info !== undefined) setTrust(info)
             setState({
               status: 'ready',
               pages,
@@ -3435,6 +3566,11 @@ window.__ModuleLoader__.load({
           .catch(() => {})
       }
 
+      const activeTrust = trust?.sessionId === sessionId
+        ? trust
+        : (state.status === 'error' ? extractTrust(sessionId, state.error) : undefined)
+      const shellEscapeEnabled = activeTrust?.trustedWorkspace === true || activeTrust?.shellEscapeFromConfig === true
+
       const children = [h('style', { key: 'style' }, CSS)]
       if (state.status === 'compiling' || state.status === 'idle') {
         children.push(renderCompiling(t))
@@ -3446,6 +3582,14 @@ window.__ModuleLoader__.load({
             } catch {
               /* nothing else to do */
             }
+          },
+          shellEscapeEnabled,
+          workspaceName: activeTrust?.workspaceName,
+          trustBusy,
+          onTrustWorkspace: () => {
+            if (trustBusy || activeTrust?.shellEscapeFromConfig === true) return
+            setTrustBusy(true)
+            requestWorkspaceTrust(sessionId, true).finally(() => setTrustBusy(false))
           },
           onCopy: copyError,
           onSend: typeof props.inputActions === 'object' ? sendError : undefined,
@@ -4408,6 +4552,79 @@ window.__ModuleLoader__.load({
       }
     }
 
+    const trustListeners = new Set()
+
+    function publishTrust(record) {
+      if (record === null || typeof record !== 'object' || typeof record.sessionId !== 'string') return
+      for (const listener of trustListeners) {
+        try {
+          listener(record)
+        } catch {
+          /* a failing subscriber never breaks the others */
+        }
+      }
+    }
+
+    function subscribeTrust(listener) {
+      if (typeof listener !== 'function') return () => {}
+      trustListeners.add(listener)
+      return () => {
+        trustListeners.delete(listener)
+      }
+    }
+
+    function extractTrust(sessionId, payload) {
+      if (typeof sessionId !== 'string' || sessionId === '' || payload === null || typeof payload !== 'object') {
+        return undefined
+      }
+      const hasAny = typeof payload.trustedWorkspace === 'boolean'
+        || typeof payload.shellEscapeFromConfig === 'boolean'
+        || typeof payload.workspaceName === 'string'
+      if (!hasAny) return undefined
+      return {
+        sessionId,
+        trustedWorkspace: payload.trustedWorkspace === true,
+        shellEscapeFromConfig: payload.shellEscapeFromConfig === true,
+        workspaceName: typeof payload.workspaceName === 'string' && payload.workspaceName !== ''
+          ? payload.workspaceName
+          : undefined,
+      }
+    }
+
+    function trustToggleLabel(t, info) {
+      if (info.shellEscapeFromConfig === true) return tr(t, 'trustWorkspaceConfig')
+      const name = info.workspaceName
+      if (info.trustedWorkspace === true) {
+        return name ? tr(t, 'trustWorkspaceOnNamed', { name }) : tr(t, 'trustWorkspaceOn')
+      }
+      return name ? tr(t, 'trustWorkspaceOffNamed', { name }) : tr(t, 'trustWorkspaceOff')
+    }
+
+    /** Update persistent per-workspace trust on the Host via guarded POST. */
+    function requestWorkspaceTrust(sessionId, trusted) {
+      if (typeof sessionId !== 'string' || sessionId === '') {
+        return Promise.resolve({ ok: false })
+      }
+      return fetch(TRUST_URL, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ session: sessionId, trusted: trusted === true }),
+      })
+        .then(async response => {
+          let body
+          try {
+            body = await response.json()
+          } catch {
+            body = undefined
+          }
+          if (body?.ok !== true) return { ok: false, message: body?.error?.message }
+          const record = extractTrust(sessionId, body)
+          if (record !== undefined) publishTrust(record)
+          return { ok: true, record }
+        })
+        .catch(error => ({ ok: false, message: error?.message ? String(error.message) : undefined }))
+    }
+
     /** Editor type size, remembered across files and reloads like an IDE. */
     const CODE_FONT_KEY = 'prism-latex.font'
     const CODE_FONT_DEFAULT = 12
@@ -4592,8 +4809,30 @@ window.__ModuleLoader__.load({
       const [codeFont, setCodeFont] = useState(() => readCodeFont())
       const [fontBadge, setFontBadge] = useState(undefined)
       const [engine, setEngine] = useState(() => readEngine())
+      const [trust, setTrust] = useState(undefined)
+      const [trustBusy, setTrustBusy] = useState(false)
       const [jump, setJump] = useState(undefined)
       const [hint, setHint] = useState(undefined)
+      useEffect(() => subscribeTrust(record => {
+        if (record.sessionId !== sessionId) return
+        setTrust(record)
+        setAttempt(value => value + 1)
+      }), [sessionId])
+      const activeTrust = trust?.sessionId === sessionId
+        ? trust
+        : (state.status === 'error' ? extractTrust(sessionId, state.error) : undefined)
+      const shellEscapeEnabled = activeTrust?.trustedWorkspace === true || activeTrust?.shellEscapeFromConfig === true
+      const applyWorkspaceTrust = nextTrusted => {
+        if (trustBusy || activeTrust?.shellEscapeFromConfig === true) return
+        setTrustBusy(true)
+        requestWorkspaceTrust(sessionId, nextTrusted).then(res => {
+          setTrustBusy(false)
+          if (!res.ok) {
+            setHint(tr(t, 'trustWorkspaceFailed'))
+            setTimeout(() => setHint(undefined), 2800)
+          }
+        })
+      }
       const stateRef = useRef(state)
       stateRef.current = state
       const paneWidthRef = useRef(paneWidth)
@@ -4780,6 +5019,8 @@ window.__ModuleLoader__.load({
               return
             }
             if (body.ok !== true) {
+              const info = extractTrust(sessionId, body.error)
+              if (info !== undefined) setTrust(info)
               setState({ status: 'error', error: body.error ?? { code: 'bad-request' } })
               return
             }
@@ -4801,6 +5042,8 @@ window.__ModuleLoader__.load({
             }
             const stale = urlsRef.current
             urlsRef.current = pages.map(page => page.url)
+            const info = extractTrust(sessionId, body)
+            if (info !== undefined) setTrust(info)
             setState({
               status: 'ready',
               pages,
@@ -4856,6 +5099,8 @@ window.__ModuleLoader__.load({
               })
               return
             }
+            const info = extractTrust(sessionId, body)
+            if (info !== undefined) setTrust(info)
             setSource({
               status: 'ready',
               path: target.path,
@@ -4912,6 +5157,10 @@ window.__ModuleLoader__.load({
       } else if (state.status === 'error') {
         preview.push(renderError(t, state.error, {
           onRetry: () => setAttempt(value => value + 1),
+          shellEscapeEnabled,
+          workspaceName: activeTrust?.workspaceName,
+          trustBusy,
+          onTrustWorkspace: () => applyWorkspaceTrust(true),
           onJumpLine: jumpToSourceLine,
           onCopy: () => copyText(errorReport(target.path, state.error), setCopied),
           onSend: typeof props.inputActions === 'object'
@@ -5217,6 +5466,16 @@ window.__ModuleLoader__.load({
               key: choice.value,
               value: choice.value,
             }, choice.label))),
+            h('button', {
+              type: 'button',
+              key: 'shell-escape',
+              className: 'prismlx-icon-button prismlx-shell-toggle',
+              'aria-label': trustToggleLabel(t, activeTrust ?? {}),
+              title: trustToggleLabel(t, activeTrust ?? {}),
+              'aria-pressed': shellEscapeEnabled ? 'true' : 'false',
+              disabled: trustBusy || activeTrust?.shellEscapeFromConfig === true,
+              onClick: () => applyWorkspaceTrust(!shellEscapeEnabled),
+            }, glyph(shellEscapeEnabled ? 'shield-check' : 'shield', 14)),
             fontBadge === undefined
               ? null
               : h('span', { className: 'prismlx-zoombadge', key: 'font', role: 'status' }, fontBadge),
@@ -5337,12 +5596,23 @@ window.__ModuleLoader__.load({
       // below drops them when another file is adopted.
       const [outlineQuery, setOutlineQuery] = useState('')
       const [collapsed, setCollapsed] = useState(() => new Set())
+      const [trust, setTrust] = useState(undefined)
+      const [trustBusy, setTrustBusy] = useState(false)
       const docRef = useRef(null)
       const rootRef = useRef(null)
       const outlineRef = useRef(null)
       const urlsRef = useRef([])
       const timersRef = useRef([])
       const sessionId = documentSession ?? readCurrentSessionId()
+      useEffect(() => subscribeTrust(record => {
+        if (record.sessionId !== sessionId) return
+        setTrust(record)
+        setAttempt(value => value + 1)
+      }), [sessionId])
+      const activeTrust = trust?.sessionId === sessionId
+        ? trust
+        : (renderState.status === 'error' ? extractTrust(sessionId, renderState.error) : undefined)
+      const shellEscapeEnabled = activeTrust?.trustedWorkspace === true || activeTrust?.shellEscapeFromConfig === true
       // The jump subscription is registered once; these refs keep it reading the current
       // selection instead of whatever was selected when it mounted.
       const selectedRef = useRef(selected)
@@ -5400,6 +5670,8 @@ window.__ModuleLoader__.load({
               return
             }
             if (body.ok !== true) {
+              const info = extractTrust(sessionId, body.error)
+              if (info !== undefined) setTrust(info)
               setRenderState({ status: 'error', error: body.error ?? { code: 'bad-request' }, path: selected })
               return
             }
@@ -5421,6 +5693,8 @@ window.__ModuleLoader__.load({
             }
             const stale = urlsRef.current
             urlsRef.current = pages.map(page => page.url)
+            const info = extractTrust(sessionId, body)
+            if (info !== undefined) setTrust(info)
             setRenderState({
               status: 'ready',
               path: selected,
@@ -5543,6 +5817,8 @@ window.__ModuleLoader__.load({
               })
               return
             }
+            const info = extractTrust(sessionId, body)
+            if (info !== undefined) setTrust(info)
             setSource({
               status: 'ready',
               path: selected,
@@ -5926,6 +6202,14 @@ window.__ModuleLoader__.load({
       } else if (renderState.status === 'error') {
         doc.push(renderError(t, renderState.error, {
           onRetry: () => setAttempt(value => value + 1),
+          shellEscapeEnabled,
+          workspaceName: activeTrust?.workspaceName,
+          trustBusy,
+          onTrustWorkspace: () => {
+            if (trustBusy || activeTrust?.shellEscapeFromConfig === true) return
+            setTrustBusy(true)
+            requestWorkspaceTrust(sessionId, true).finally(() => setTrustBusy(false))
+          },
           onCopy: () => copyText(errorReport(selected, renderState.error), setCopied),
           copied,
         }))

@@ -23,8 +23,11 @@ const FILES_PATH = '/api/prism-latex/files'
 const SOURCE_PATH = '/api/prism-latex/source'
 const SYNCTEX_PATH = '/api/prism-latex/synctex'
 const WRITE_PATH = '/api/prism-latex/write'
+const TRUST_PATH = '/api/prism-latex/trust'
 /** Largest editor save accepted, in bytes of UTF-8 source. */
 const MAX_WRITE_BYTES = 8 * 1024 * 1024
+/** Largest trust payload accepted, in bytes of UTF-8 JSON. */
+const MAX_TRUST_BODY_BYTES = 16 * 1024
 const ENGINES = ['pdflatex', 'xelatex', 'lualatex', 'latexmk']
 /**
  * latexmk drives the engine as many times as the document needs and runs BibTeX on
@@ -34,6 +37,23 @@ const ENGINES = ['pdflatex', 'xelatex', 'lualatex', 'latexmk']
 const DEFAULT_ENGINE = 'latexmk'
 /** Engine used when the requested one is missing from this machine. */
 const ENGINE_FALLBACK = 'pdflatex'
+/**
+ * How much the engine may shell out while compiling.
+ *
+ * `disabled` stays the default: a `.tex` file is data, and `\write18` would let it run
+ * anything. Documents that build their own parts need more — `standalone` in `build` /
+ * `buildnew` mode compiles every figure in a child process, `minted` runs a Pygments
+ * binary, `tikz` externalization writes and runs a job — and under `-no-shell-escape`
+ * the error they produce is unreadable, so the mode is configurable.
+ */
+const SHELL_ESCAPE_MODES = ['disabled', 'restricted', 'enabled']
+const DEFAULT_SHELL_ESCAPE = 'disabled'
+/**
+ * Per compile/rasterize budget. A paper with a bibliography and a dozen figures needs
+ * minutes: a first `latexmk` run of a 54-page document took 187 s and a warm one 78 s,
+ * so the old 60 s default killed real documents before they finished.
+ */
+const DEFAULT_TIMEOUT_MS = 300000
 const TEX_EXTENSIONS = new Set(['.tex', '.latex', '.ltx'])
 const TEMP_PREFIX = 'prism-latex-'
 const OUTPUT_CAP = 64 * 1024
@@ -82,6 +102,7 @@ export function apply(ctx, config = {}) {
     compileFlights,
     rasterFlights,
     resolved,
+    trustCache: { mtimeMs: -1, size: -1, set: new Set() },
     // Work directories kept for inverse search, one per compiled document, bounded.
     synctexArtifacts: new Map(),
   }
@@ -123,11 +144,24 @@ export function apply(ctx, config = {}) {
     handler: (req, res) => handleWrite(shared, req, res),
   }
   ctx.effect(() => ctx.webServer.register(writeRoute))
+  const trustRoute = {
+    kind: 'exact',
+    path: TRUST_PATH,
+    handler: (req, res) => handleTrust(shared, req, res),
+  }
+  ctx.effect(() => ctx.webServer.register(trustRoute))
 }
 
 /* --------------------------------------------------------------------------
  * Configuration
  * ------------------------------------------------------------------------ */
+
+function defaultTrustStorePath() {
+  const base = typeof process.env.XDG_CONFIG_HOME === 'string' && process.env.XDG_CONFIG_HOME.trim() !== ''
+    ? path.resolve(process.env.XDG_CONFIG_HOME.trim())
+    : path.join(os.homedir(), '.config')
+  return path.join(base, 'prism-latex', 'trusted-workspaces.json')
+}
 
 function normalizeConfig(raw) {
   const input = raw && typeof raw === 'object' ? raw : {}
@@ -137,7 +171,9 @@ function normalizeConfig(raw) {
     ghostscriptPath: normalizeOptionalPath(input.ghostscriptPath),
     dpi: Math.round(clampNumber(input.dpi, 144, 96, 300)),
     maxPages: Math.max(1, Math.floor(numberFrom(input.maxPages, 50))),
-    timeoutMs: Math.max(1, Math.floor(numberFrom(input.timeoutMs, 60000))),
+    timeoutMs: Math.max(1, Math.floor(numberFrom(input.timeoutMs, DEFAULT_TIMEOUT_MS))),
+    shellEscape: normalizeShellEscape(input.shellEscape),
+    trustStorePath: normalizeOptionalPath(input.trustStorePath) ?? defaultTrustStorePath(),
     maxSourceBytes: Math.max(0, Math.floor(numberFrom(input.maxSourceBytes, 4 * 1024 * 1024))),
     cacheEntries: Math.max(0, Math.floor(numberFrom(input.cacheEntries, 8))),
     extraPathDirs: normalizeExtraPathDirs(input.extraPathDirs),
@@ -148,6 +184,12 @@ function normalizeEngine(value) {
   if (typeof value !== 'string') return DEFAULT_ENGINE
   const engine = value.trim()
   return ENGINES.includes(engine) ? engine : DEFAULT_ENGINE
+}
+
+function normalizeShellEscape(value) {
+  if (typeof value !== 'string') return DEFAULT_SHELL_ESCAPE
+  const mode = value.trim().toLowerCase()
+  return SHELL_ESCAPE_MODES.includes(mode) ? mode : DEFAULT_SHELL_ESCAPE
 }
 
 function normalizeOptionalPath(value) {
@@ -368,6 +410,8 @@ async function handleRequest(shared, request, mode) {
 
 
   const engine = engineForRequest(params, settings)
+  const trustInfo = shellEscapeForWorkspace(shared, root)
+  const { shellEscape, trustedWorkspace, shellEscapeFromConfig, workspaceName } = trustInfo
   const target = inspectTarget(requestedPath, root, settings)
   if (!target.ok) {
     return jsonResponse(request, errorBody(target.code, target.message), target.status)
@@ -397,6 +441,10 @@ async function handleRequest(shared, request, mode) {
       text: text.length > SOURCE_TEXT_LIMIT ? text.slice(0, SOURCE_TEXT_LIMIT) : text,
       truncated: text.length > SOURCE_TEXT_LIMIT,
       version: `${target.stat.size}-${target.stat.mtimeMs}`,
+      shellEscape,
+      trustedWorkspace,
+      shellEscapeFromConfig,
+      workspaceName,
     }, 200)
   }
 
@@ -405,14 +453,14 @@ async function handleRequest(shared, request, mode) {
   // binary it falls back to never share pages, and switching back is never stale.
   const resolvedEngine = resolveEngineWithFallback(settings, shared.resolved, engine)
   const runEngine = resolvedEngine === undefined ? engine : resolvedEngine.engine
-  const cacheKey = `${target.real}|${target.stat.mtimeMs}|${target.stat.size}|${runEngine}`
+  const cacheKey = `${target.real}|${target.stat.mtimeMs}|${target.stat.size}|${runEngine}|${shellEscape}`
   const startedAt = Date.now()
-  const compileContext = { key: cacheKey, engine: runEngine, texPath: target.real, version }
+  const compileContext = { key: cacheKey, engine: runEngine, shellEscape, texPath: target.real, version }
 
   if (mode === 'pdf') {
     const compiled = await getCompiled(shared, compileContext)
     if (compiled.failure !== undefined) {
-      return failureResponse(request, compiled.failure, mode)
+      return failureResponse(request, { ...compiled.failure, trustedWorkspace, shellEscapeFromConfig, workspaceName }, mode)
     }
     const base = path.basename(target.real, path.extname(target.real)) || 'document'
     const filename = `${base.replace(/["\\]/g, '_')}.pdf`
@@ -444,18 +492,22 @@ async function handleRequest(shared, request, mode) {
 
   const compiled = await getCompiled(shared, compileContext)
   if (compiled.failure !== undefined) {
-    return failureResponse(request, compiled.failure, mode)
+    return failureResponse(request, { ...compiled.failure, trustedWorkspace, shellEscapeFromConfig, workspaceName }, mode)
   }
 
   const raster = await getRasterized(shared, compiled.entry, cacheKey)
   if (raster.failure !== undefined) {
-    return failureResponse(request, raster.failure, mode)
+    return failureResponse(request, { ...raster.failure, trustedWorkspace, shellEscapeFromConfig, workspaceName }, mode)
   }
 
   const body = {
     ok: true,
     version,
     engine: compiled.entry.engine ?? engine,
+    shellEscape,
+    trustedWorkspace,
+    shellEscapeFromConfig,
+    workspaceName,
     dpi: settings.dpi,
     durationMs: Date.now() - startedAt,
     pageCount: raster.pages.length,
@@ -532,6 +584,123 @@ function resolveWorkspaceRoot(ctx, sessionId) {
 function engineForRequest(params, settings) {
   const requested = (params.get('engine') ?? params.get('enginе') ?? '').trim()
   return ENGINES.includes(requested) ? requested : settings.engine
+}
+
+/* --------------------------------------------------------------------------
+ * Workspace trust
+ * ------------------------------------------------------------------------ */
+
+function canonicalizeWorkspacePath(dir) {
+  const absolute = path.resolve(String(dir ?? ''))
+  let resolved = absolute
+  try {
+    resolved = fs.realpathSync(absolute)
+  } catch {
+    resolved = absolute
+  }
+  const root = path.parse(resolved).root
+  while (resolved.length > root.length && resolved.endsWith(path.sep)) {
+    resolved = resolved.slice(0, -1)
+  }
+  return resolved
+}
+
+function loadTrustedWorkspaces(shared) {
+  const filePath = shared.settings.trustStorePath
+  let stat
+  try {
+    stat = fs.statSync(filePath)
+  } catch {
+    shared.trustCache = { mtimeMs: -1, size: -1, set: new Set() }
+    return shared.trustCache.set
+  }
+  if (stat.mtimeMs === shared.trustCache.mtimeMs && stat.size === shared.trustCache.size) {
+    return shared.trustCache.set
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'))
+    const list = Array.isArray(parsed)
+      ? parsed
+      : (Array.isArray(parsed?.trusted) ? parsed.trusted : [])
+    const set = new Set()
+    for (const entry of list) {
+      if (typeof entry !== 'string' || entry.trim() === '') continue
+      set.add(canonicalizeWorkspacePath(entry.trim()))
+    }
+    shared.trustCache = { mtimeMs: stat.mtimeMs, size: stat.size, set }
+    return set
+  } catch {
+    shared.trustCache = { mtimeMs: -1, size: -1, set: new Set() }
+    return shared.trustCache.set
+  }
+}
+
+function saveTrustedWorkspaces(filePath, set) {
+  const dir = path.dirname(filePath)
+  fs.mkdirSync(dir, { recursive: true })
+  const temporary = path.join(dir, `.trusted-workspaces-${process.pid}-${Date.now()}.tmp`)
+  try {
+    fs.writeFileSync(
+      temporary,
+      `${JSON.stringify({ version: 1, trusted: [...set].sort() }, null, 2)}\n`,
+      'utf8',
+    )
+    fs.renameSync(temporary, filePath)
+  } catch (error) {
+    try {
+      fs.rmSync(temporary, { force: true })
+    } catch {
+      /* best effort */
+    }
+    throw error
+  }
+}
+
+function isWorkspaceTrusted(shared, root) {
+  return loadTrustedWorkspaces(shared).has(canonicalizeWorkspacePath(root))
+}
+
+function setWorkspaceTrust(shared, root, trusted) {
+  const canonical = canonicalizeWorkspacePath(root)
+  const next = new Set(loadTrustedWorkspaces(shared))
+  if (trusted) next.add(canonical)
+  else next.delete(canonical)
+  saveTrustedWorkspaces(shared.settings.trustStorePath, next)
+  let mtimeMs = Date.now()
+  let size = 0
+  try {
+    const stat = fs.statSync(shared.settings.trustStorePath)
+    mtimeMs = stat.mtimeMs
+    size = stat.size
+  } catch {
+    /* best effort */
+  }
+  shared.trustCache = { mtimeMs, size, set: next }
+  return canonical
+}
+
+function workspaceDisplayName(root) {
+  const name = path.basename(root)
+  return name !== '' ? name : root
+}
+
+function shellEscapeForWorkspace(shared, root) {
+  const trustedWorkspace = isWorkspaceTrusted(shared, root)
+  const workspaceName = workspaceDisplayName(root)
+  if (shared.settings.shellEscape === 'enabled') {
+    return {
+      shellEscape: 'enabled',
+      trustedWorkspace,
+      shellEscapeFromConfig: true,
+      workspaceName,
+    }
+  }
+  return {
+    shellEscape: trustedWorkspace ? 'enabled' : shared.settings.shellEscape,
+    trustedWorkspace,
+    shellEscapeFromConfig: false,
+    workspaceName,
+  }
 }
 
 function inspectTarget(requestedPath, root, settings) {
@@ -707,6 +876,80 @@ async function handleWrite(shared, req, res) {
   }
 }
 
+/**
+ * Update persistent per-workspace trust: `POST` JSON `{ session, trusted }`.
+ *
+ * The workspace root is always resolved from the session on the Host rather than accepted
+ * from the request body, and the same origin guards as `/write` apply.
+ */
+async function handleTrust(shared, req, res) {
+  const { ctx } = shared
+  const answer = (status, body) => {
+    try {
+      res.writeHead(status, {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+      })
+      res.end(JSON.stringify(body))
+    } catch {
+      /* the client may have gone away */
+    }
+  }
+  try {
+    if (req.method !== 'POST') {
+      answer(405, errorBody('bad-request', 'Only POST is supported here.'))
+      return
+    }
+    const host = req.headers.host === undefined ? '127.0.0.1' : String(req.headers.host)
+    const url = `http://${host}${req.url ?? TRUST_PATH}`
+    const origin = checkOrigin(ctx, new Request(url, { headers: req.headers }))
+    if (!origin.ok) {
+      answer(403, errorBody('forbidden', origin.message))
+      return
+    }
+
+    const raw = await readBody(req, MAX_TRUST_BODY_BYTES)
+    let payload
+    try {
+      payload = JSON.parse(raw)
+    } catch {
+      answer(400, errorBody('bad-request', 'The request body is not JSON.'))
+      return
+    }
+    const sessionId = typeof payload?.session === 'string' ? payload.session.trim() : ''
+    if (sessionId === '' || typeof payload?.trusted !== 'boolean') {
+      answer(400, errorBody('bad-request', 'The "session" and boolean "trusted" fields are required.'))
+      return
+    }
+    const root = resolveWorkspaceRoot(ctx, sessionId)
+    if (root === undefined) {
+      answer(503, errorBody('no-workspace', `No workspace directory is available for session "${sessionId}".`))
+      return
+    }
+
+    let canonicalRoot
+    try {
+      canonicalRoot = setWorkspaceTrust(shared, root, payload.trusted)
+    } catch (error) {
+      answer(500, errorBody('trust-save-failed',
+        error?.message ? String(error.message) : 'Workspace trust could not be saved.'))
+      return
+    }
+    const info = shellEscapeForWorkspace(shared, canonicalRoot)
+    answer(200, {
+      ok: true,
+      root: canonicalRoot,
+      workspaceName: info.workspaceName,
+      trusted: payload.trusted,
+      trustedWorkspace: info.trustedWorkspace,
+      shellEscape: info.shellEscape,
+      shellEscapeFromConfig: info.shellEscapeFromConfig,
+    })
+  } catch (error) {
+    answer(500, errorBody('internal', error?.message ? String(error.message) : String(error)))
+  }
+}
+
 /** Read a bounded request body as UTF-8 text. */
 function readBody(req, limit) {
   return new Promise((resolve, reject) => {
@@ -862,6 +1105,7 @@ async function getCompiled(shared, context) {
         enginePath,
         texPath: context.texPath,
         settings: shared.settings,
+        shellEscape: context.shellEscape,
         env,
       })
       if (result.failure !== undefined) return { failure: result.failure }
@@ -954,14 +1198,27 @@ async function getRasterized(shared, entry, key) {
  * Compile
  * ------------------------------------------------------------------------ */
 
-function buildEngineArgs(engine, texPath, outputDir) {
+/**
+ * The one flag that expresses the configured shell-escape mode. `restricted` is TeX
+ * Live's own allow list — `kpsewhich`, `bibtex`, `makeindex`, … — which is what the
+ * engine defaults to when no flag is passed; saying it explicitly keeps the mode
+ * independent of the machine's `texmf.cnf`.
+ */
+function shellEscapeFlag(shellEscape) {
+  if (shellEscape === 'enabled') return '-shell-escape'
+  if (shellEscape === 'restricted') return '-shell-restricted'
+  return '-no-shell-escape'
+}
+
+function buildEngineArgs(engine, texPath, outputDir, shellEscape) {
+  const shell = shellEscapeFlag(shellEscape)
   if (engine === 'latexmk') {
     return [
       '-pdf',
       '-interaction=nonstopmode',
       '-halt-on-error',
       '-file-line-error',
-      '-no-shell-escape',
+      shell,
       '-synctex=1',
       `-outdir=${outputDir}`,
       texPath,
@@ -971,22 +1228,27 @@ function buildEngineArgs(engine, texPath, outputDir) {
     '-interaction=nonstopmode',
     '-halt-on-error',
     '-file-line-error',
-    '-no-shell-escape',
+    shell,
     '-synctex=1',
     `-output-directory=${outputDir}`,
     texPath,
   ]
 }
 
-async function runCompile({ engine, enginePath, texPath, settings, env, keepWorkDir = false }) {
+async function runCompile({ engine, enginePath, texPath, settings, shellEscape, env, keepWorkDir = false }) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), TEMP_PREFIX))
   try {
+    const effectiveShellEscape = shellEscape ?? settings.shellEscape
     const base = path.basename(texPath, path.extname(texPath))
-    const run = await runChildProcess(enginePath, buildEngineArgs(engine, texPath, tmp), {
-      cwd: path.dirname(texPath),
-      env,
-      timeoutMs: settings.timeoutMs,
-    })
+    const run = await runChildProcess(
+      enginePath,
+      buildEngineArgs(engine, texPath, tmp, effectiveShellEscape),
+      {
+        cwd: path.dirname(texPath),
+        env,
+        timeoutMs: settings.timeoutMs,
+      },
+    )
 
     let log = ''
     let logTail = ''
@@ -1035,15 +1297,17 @@ async function runCompile({ engine, enginePath, texPath, settings, env, keepWork
       pdf = undefined
     }
     if (pdf === undefined || pdf.length === 0) {
-      const parsed = parseLogFailure(log, logTail)
-      return {
-        failure: {
-          code: 'latex-error',
-          message: parsed.message ?? 'LaTeX failed to produce a PDF',
-          line: parsed.line,
-          logTail,
-        },
+      const parsed = parseLogFailure(log, logTail, texPath)
+      const failure = {
+        code: 'latex-error',
+        message: parsed.message ?? 'LaTeX failed to produce a PDF',
+        line: parsed.line,
+        logTail,
       }
+      if (effectiveShellEscape !== 'enabled' && failureNeedsShellEscape(parsed.message, log, logTail)) {
+        failure.shellEscapeNeeded = true
+      }
+      return { failure }
     }
 
     return { pdf, pageCount: pdfPageCountFromLog(log), workDir: tmp }
@@ -1056,6 +1320,13 @@ async function runCompile({ engine, enginePath, texPath, settings, env, keepWork
       }
     }
   }
+}
+
+function failureNeedsShellEscape(message, log, logTail) {
+  const pattern = /shell[- ]escape|\\write18[^\n]*(?:disabled|not enabled)|Cannot run piped system commands/i
+  if (typeof message === 'string' && pattern.test(message)) return true
+  if (typeof logTail === 'string' && pattern.test(logTail)) return true
+  return typeof log === 'string' && pattern.test(log)
 }
 
 /**
@@ -1083,6 +1354,7 @@ async function prepareSynctexArtifacts(shared, context) {
       enginePath,
       texPath: context.texPath,
       settings: shared.settings,
+      shellEscape: context.shellEscape,
       env,
       keepWorkDir: true,
     })
@@ -1349,16 +1621,40 @@ async function refineSynctexColumn(synctexBinary, artifacts, inputPath, lineNumb
   }
 }
 
-function parseLogFailure(log, logTail) {
-  const lineMatch = /^(.+?):(\d+): (.+)$/m.exec(log)
-  if (lineMatch !== null) {
-    const line = Number(lineMatch[2])
-    return {
-      line: Number.isFinite(line) ? line : undefined,
-      message: lineMatch[3].trim(),
-    }
+/** A `-file-line-error` line: `<file>:<line>: <message>`. The message is empty when TeX wrapped it away. */
+const LOG_ERROR_LINE = /^(.+?):(\d+): ?(.*)$/
+/** `max_print_line`: TeX breaks a log line here, so a line that reaches it continues on the next one. */
+const LOG_WRAP_WIDTH = 79
+/** Lines that close an error block: the context line, the help prompt, the memory report. */
+const LOG_BLOCK_END = /^(?:l\.\d+|\s*\.\.\.|Here is how much|Type\s+H <return>|For immediate help|See the .* documentation)/
+
+/**
+ * The failure text for a compile that produced no PDF.
+ *
+ * The log's first `file:line: message` is often a file inside the TeX tree
+ * (`…/l3kernel/expl3.sty:77: Package ior`), which is not a line the reader can fix, and TeX
+ * wraps at 79 columns: a message can be a fragment on the next line (`Package ior` /
+ * ` Error: Cannot run piped system commands.`) and a long path can be split across two
+ * lines. Prefer the first error that names the document, stitch the wrapped lines back
+ * together, and report a `line` only when it belongs to the document itself — the client
+ * turns `line` into a jump target in the editor, and a package's line number would land
+ * somewhere arbitrary.
+ *
+ * @param log - the whole compile log, or '' when it could not be read.
+ * @param logTail - the last bytes of the log, for the no-match fallback.
+ * @param texPath - the absolute path of the document that was compiled.
+ * @returns `{ line?, message? }`; both are optional.
+ */
+export function parseLogFailure(log, logTail, texPath) {
+  const candidates = collectLogErrors(String(log ?? ''), texPath)
+  if (candidates.length > 0) {
+    // Lowest rank wins; the first occurrence wins a tie, so an earlier real error is
+    // never displaced by a later one of the same rank.
+    const best = candidates.reduce((left, right) => (right.rank < left.rank ? right : left))
+    if (best.rank === 0) return { line: best.line, message: best.text }
+    return { message: `${shortenLogPath(best.file)}:${best.line}: ${best.text}` }
   }
-  for (const rawLine of String(logTail).split(/\r?\n/)) {
+  for (const rawLine of String(logTail ?? '').split(/\r?\n/)) {
     const line = rawLine.trim()
     if (line === '') continue
     if (/^This is /.test(line)) continue
@@ -1366,6 +1662,79 @@ function parseLogFailure(log, logTail) {
     return { message: line }
   }
   return {}
+}
+
+/**
+ * Every `file:line: message` in the log, ranked by how useful it is to the reader: 0 is the
+ * document itself, 1 another file in the document's directory (an `\input`ed part), 2
+ * anything else — in practice a package in the TeX tree.
+ */
+function collectLogErrors(log, texPath) {
+  const lines = log.split(/\r?\n/)
+  const directory = path.dirname(texPath)
+  const found = []
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = LOG_ERROR_LINE.exec(lines[index])
+    if (match === null) continue
+    const line = Number(match[2])
+    if (!Number.isFinite(line)) continue
+    found.push({
+      file: match[1],
+      line,
+      text: joinWrappedMessage(lines, index, match[3]),
+      rank: rankLogFile(match[1], texPath, directory, isWrappedLine(lines, index)),
+    })
+  }
+  return found
+}
+
+/** True when the log wrapped here: this line reached the width, or it continues one that did. */
+function isWrappedLine(lines, index) {
+  if (lines[index].length >= LOG_WRAP_WIDTH) return true
+  return index > 0 && lines[index - 1].length >= LOG_WRAP_WIDTH
+}
+
+function rankLogFile(file, texPath, directory, wrapped) {
+  const document = path.normalize(texPath)
+  const resolved = path.isAbsolute(file) ? path.normalize(file) : path.resolve(directory, file)
+  if (resolved === document) return 0
+  // A long path is broken at the log's width, so a wrapped match can hold only the head
+  // — `…/.smoke-stan` — or the tail — `dalone-1.tex` — of the document's path. Both are
+  // this document. An unwrapped fragment never is, so a sibling file keeps its own rank.
+  if (wrapped && file !== '' && (document.startsWith(file) || document.endsWith(file))) return 0
+  return isInside(directory, resolved) ? 1 : 2
+}
+
+/**
+ * TeX wraps at `max_print_line` and breaks mid-word, so the rest of a message is on the
+ * following lines with nothing to add: `…:5: Pac` / `kage standalone Error: …`. Take lines
+ * while the previous one reached the width, plus the indented continuation or the `!` help
+ * line TeX prints after a short one, and stop where the block ends.
+ */
+function joinWrappedMessage(lines, index, first) {
+  const parts = [first]
+  let takeNext = first.trim() === ''
+  let previousLength = lines[index].length
+  for (let next = index + 1; next < lines.length && next <= index + 6; next += 1) {
+    const line = lines[next]
+    if (line.trim() === '') break
+    if (LOG_ERROR_LINE.test(line)) break
+    if (LOG_BLOCK_END.test(line)) break
+    const wrapped = takeNext || previousLength >= LOG_WRAP_WIDTH
+    // A wrapped line is the same text, so it joins as it is; a line that follows a short
+    // one is TeX's own layout and needs a separator — `!` is its marker, not message text.
+    if (!wrapped && !/^[!\s]/.test(line)) break
+    parts.push(wrapped ? line : line.replace(/^!\s*/, ' '))
+    takeNext = false
+    previousLength = line.length
+  }
+  return parts.join('').replace(/\s+/g, ' ').trim()
+}
+
+/** A package path is long and machine-specific; its last two segments name it. */
+function shortenLogPath(file) {
+  if (!path.isAbsolute(file)) return file
+  return file.split('/').filter(part => part !== '').slice(-2).join('/')
 }
 
 function pdfPageCountFromLog(log) {
@@ -1596,6 +1965,10 @@ function errorBody(code, message, extra = {}) {
   if (Number.isFinite(extra.line)) error.line = extra.line
   if (typeof extra.logTail === 'string' && extra.logTail !== '') error.logTail = extra.logTail
   if (typeof extra.currentVersion === 'string') error.currentVersion = extra.currentVersion
+  if (extra.shellEscapeNeeded === true) error.shellEscapeNeeded = true
+  if (typeof extra.trustedWorkspace === 'boolean') error.trustedWorkspace = extra.trustedWorkspace
+  if (typeof extra.shellEscapeFromConfig === 'boolean') error.shellEscapeFromConfig = extra.shellEscapeFromConfig
+  if (typeof extra.workspaceName === 'string' && extra.workspaceName !== '') error.workspaceName = extra.workspaceName
   return { ok: false, error }
 }
 

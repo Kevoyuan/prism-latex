@@ -1838,5 +1838,228 @@ section('right sidebar tab body: side-by-side mode')
   check('page image in the split', flatten(tree).some(node => node.type === 'img'))
 }
 
+section('right sidebar tab body: workspace trust toggle')
+{
+  const requests = []
+  const fetch = (url, init) => {
+    requests.push({ url: String(url), init })
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, trustedWorkspace: true, shellEscapeFromConfig: false, workspaceName: 'PaperA' }),
+    })
+  }
+  const { slots, en } = mount(makeTabReact(), { fetch })
+  const entry = slots.find(candidate => candidate.options?.name === 'sidebar.right.pane.tab')
+  const tree = entry.body({
+    t: key => en.get(key) ?? key,
+    useTabInfo: () => ({ tab: { contentId: ADDRESS, signal: new AbortController().signal } }),
+  })
+  const toggle = flatten(tree).find(node => node.type === 'button'
+    && String(node.props?.className ?? '').includes('prismlx-shell-toggle'))
+  check('workspace trust toggle rendered in toolbar', toggle !== undefined)
+  check('workspace trust toggle starts unpressed', toggle?.props?.['aria-pressed'] === 'false',
+    String(toggle?.props?.['aria-pressed']))
+  toggle.props.onClick()
+  const firstPost = requests.find(req => req.url.includes('/trust'))
+  check('clicking unpressed toggle posts trusted: true',
+    firstPost?.init?.method === 'POST'
+    && firstPost?.init?.body === JSON.stringify({ session: 'sess-1', trusted: true }),
+    JSON.stringify(firstPost))
+
+  const namedUntrusted = mount(makeTabReact({
+    state: {
+      status: 'error',
+      error: {
+        code: 'latex-error',
+        message: 'failed',
+        trustedWorkspace: false,
+        shellEscapeFromConfig: false,
+        workspaceName: 'PaperA',
+      },
+    },
+  }), { fetch })
+  const untrustedTree = namedUntrusted.slots.find(c => c.options?.name === 'sidebar.right.pane.tab').body({
+    t: key => namedUntrusted.en.get(key) ?? key,
+    useTabInfo: () => ({ tab: { contentId: ADDRESS, signal: new AbortController().signal } }),
+  })
+  const untrustedToggle = flatten(untrustedTree).find(node => node.type === 'button'
+    && String(node.props?.className ?? '').includes('prismlx-shell-toggle'))
+  check('untrusted toggle names the workspace',
+    untrustedToggle?.props?.['aria-label'] === 'Trust "PaperA" to allow -shell-escape',
+    String(untrustedToggle?.props?.['aria-label']))
+
+  const trustedMount = mount(makeTabReact({
+    state: {
+      status: 'error',
+      error: {
+        code: 'latex-error',
+        message: 'failed',
+        trustedWorkspace: true,
+        shellEscapeFromConfig: false,
+        workspaceName: 'PaperA',
+      },
+    },
+  }), { fetch })
+  const trustedTree = trustedMount.slots.find(c => c.options?.name === 'sidebar.right.pane.tab').body({
+    t: key => trustedMount.en.get(key) ?? key,
+    useTabInfo: () => ({ tab: { contentId: ADDRESS, signal: new AbortController().signal } }),
+  })
+  const trustedToggle = flatten(trustedTree).find(node => node.type === 'button'
+    && String(node.props?.className ?? '').includes('prismlx-shell-toggle'))
+  check('trusted workspace lights the toggle', trustedToggle?.props?.['aria-pressed'] === 'true',
+    String(trustedToggle?.props?.['aria-pressed']))
+  check('trusted toggle names revoke action',
+    trustedToggle?.props?.['aria-label'] === 'Trusted workspace "PaperA" (-shell-escape enabled) — click to revoke',
+    String(trustedToggle?.props?.['aria-label']))
+  trustedToggle.props.onClick()
+  const revokePost = requests.filter(req => req.url.includes('/trust')).at(-1)
+  check('clicking trusted toggle posts trusted: false',
+    revokePost?.init?.body === JSON.stringify({ session: 'sess-1', trusted: false }),
+    JSON.stringify(revokePost))
+
+  const configMount = mount(makeTabReact({
+    state: {
+      status: 'error',
+      error: {
+        code: 'latex-error',
+        message: 'failed',
+        trustedWorkspace: false,
+        shellEscapeFromConfig: true,
+        workspaceName: 'PaperA',
+      },
+    },
+  }), { fetch })
+  const configTree = configMount.slots.find(c => c.options?.name === 'sidebar.right.pane.tab').body({
+    t: key => configMount.en.get(key) ?? key,
+    useTabInfo: () => ({ tab: { contentId: ADDRESS, signal: new AbortController().signal } }),
+  })
+  const configToggle = flatten(configTree).find(node => node.type === 'button'
+    && String(node.props?.className ?? '').includes('prismlx-shell-toggle'))
+  check('config-enabled shell escape marks toggle pressed and disabled',
+    configToggle?.props?.['aria-pressed'] === 'true' && configToggle?.props?.disabled === true,
+    JSON.stringify(configToggle?.props))
+}
+
+section('right sidebar tab body: workspace trust error recovery')
+{
+  const requests = []
+  const fetch = (url, init) => {
+    requests.push({ url: String(url), init })
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, trustedWorkspace: true, shellEscapeFromConfig: false, workspaceName: 'PaperA' }),
+    })
+  }
+  const flagged = {
+    status: 'error',
+    error: {
+      code: 'latex-error',
+      message: 'Package standalone Error: failed',
+      line: 236,
+      shellEscapeNeeded: true,
+      trustedWorkspace: false,
+      shellEscapeFromConfig: false,
+      workspaceName: 'PaperA',
+    },
+  }
+  const { slots, en } = mount(makeTabReact({ state: flagged }), { fetch })
+  const entry = slots.find(candidate => candidate.options?.name === 'sidebar.right.pane.tab')
+  const tree = entry.body({
+    t: key => en.get(key) ?? key,
+    useTabInfo: () => ({ tab: { contentId: ADDRESS, signal: new AbortController().signal } }),
+  })
+  const cta = flatten(tree).find(node => node.type === 'button'
+    && node.props?.className === 'prismlx-error-cta')
+  check('shell-escape failure offers workspace trust button', cta !== undefined)
+  check('recovery button labels the action', textOf(cta).includes('Trust workspace & retry'),
+    textOf(cta))
+  check('recovery button tooltip names the workspace',
+    String(cta?.props?.title).includes('PaperA'), String(cta?.props?.title))
+  cta.props.onClick()
+  const trustPost = requests.find(req => req.url.includes('/trust'))
+  check('clicking recovery button posts trusted: true',
+    trustPost?.init?.method === 'POST'
+    && trustPost?.init?.body === JSON.stringify({ session: 'sess-1', trusted: true }),
+    JSON.stringify(trustPost))
+
+  const textOnly = {
+    status: 'error',
+    error: {
+      code: 'latex-error',
+      message: "Use the '-shell-escape' option.",
+      line: 12,
+    },
+  }
+  const textMount = mount(makeTabReact({ state: textOnly }), { fetch })
+  const textEntry = textMount.slots.find(candidate => candidate.options?.name === 'sidebar.right.pane.tab')
+  const textTree = textEntry.body({
+    t: key => textMount.en.get(key) ?? key,
+    useTabInfo: () => ({ tab: { contentId: ADDRESS, signal: new AbortController().signal } }),
+  })
+  check('shell-escape message triggers recovery button too',
+    flatten(textTree).some(node => node.type === 'button' && node.props?.className === 'prismlx-error-cta'))
+
+  const unrelated = {
+    status: 'error',
+    error: {
+      code: 'latex-error',
+      message: 'Undefined control sequence',
+      line: 12,
+    },
+  }
+  const otherMount = mount(makeTabReact({ state: unrelated }), { fetch })
+  const otherEntry = otherMount.slots.find(candidate => candidate.options?.name === 'sidebar.right.pane.tab')
+  const otherTree = otherEntry.body({
+    t: key => otherMount.en.get(key) ?? key,
+    useTabInfo: () => ({ tab: { contentId: ADDRESS, signal: new AbortController().signal } }),
+  })
+  check('unrelated LaTeX error hides workspace trust button',
+    !flatten(otherTree).some(node => node.type === 'button' && node.props?.className === 'prismlx-error-cta'))
+}
+
+section('panel: workspace trust error recovery')
+{
+  const requests = []
+  const fetch = (url, init) => {
+    requests.push({ url: String(url), init })
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, trustedWorkspace: true, shellEscapeFromConfig: false, workspaceName: 'PaperA' }),
+    })
+  }
+  const react = makePanelReact({
+    documentSession: 'sess-1',
+    selected: 'demo/example.tex',
+    preview: true,
+    renderState: {
+      status: 'error',
+      path: 'demo/example.tex',
+      error: {
+        code: 'latex-error',
+        message: 'Shell escape needed',
+        shellEscapeNeeded: true,
+        trustedWorkspace: false,
+        shellEscapeFromConfig: false,
+        workspaceName: 'PaperA',
+      },
+    },
+  })
+  const { slots, en } = mount(react, { fetch })
+  const entry = slots.find(candidate => candidate.options?.name === 'conversation.view')
+  const tree = entry.body({ t: key => en.get(key) ?? key })
+  const cta = flatten(tree).find(node => node.type === 'button'
+    && node.props?.className === 'prismlx-error-cta')
+  check('panel error card offers workspace trust button', cta !== undefined)
+  cta.props.onClick()
+  const trustPost = requests.find(req => req.url.includes('/trust'))
+  check('panel recovery button posts trusted: true',
+    trustPost?.init?.method === 'POST'
+    && trustPost?.init?.body === JSON.stringify({ session: 'sess-1', trusted: true }),
+    JSON.stringify(trustPost))
+}
+
 section(failures === 0 ? 'PASS — all checks green' : `FAIL — ${failures} check(s) failed`)
 process.exitCode = failures === 0 ? 0 : 1

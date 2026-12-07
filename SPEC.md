@@ -32,15 +32,26 @@ No `Config` export. Read `config` defensively (it may be `undefined`/partial):
 
 | key | default | meaning |
 |---|---|---|
-| `engine` | `'pdflatex'` | one of `pdflatex`, `xelatex`, `lualatex`, `latexmk` |
+| `engine` | `'latexmk'` | one of `pdflatex`, `xelatex`, `lualatex`, `latexmk` |
 | `enginePath` | resolved | absolute path to the engine binary |
 | `ghostscriptPath` | resolved | absolute path to the `gs` binary |
 | `dpi` | `144` | raster DPI, clamped to 96–300 |
 | `maxPages` | `50` | rasterize at most this many pages |
-| `timeoutMs` | `60000` | per compile/rasterize budget |
+| `timeoutMs` | `300000` | per compile/rasterize budget |
+| `shellEscape` | `'disabled'` | `disabled` (`-no-shell-escape`), `restricted` (`-shell-restricted`), `enabled` (`-shell-escape`) |
+| `trustStorePath` | `~/.config/prism-latex/trusted-workspaces.json` | JSON file of canonical trusted workspace paths (`$XDG_CONFIG_HOME` honoured) |
 | `maxSourceBytes` | `4194304` | refuse larger `.tex` sources |
 | `cacheEntries` | `8` | in-memory compile cache entries |
 | `extraPathDirs` | `[]` | directories prepended to the child `PATH` |
+
+`shellEscape` stays `disabled` by default: a `.tex` file is data, and `\write18` would let it
+run anything. `enabled` is for documents that build their own parts — `standalone` in
+`build`/`buildnew` mode compiles every figure in a child process, `minted` runs Pygments,
+`tikz` externalization writes and runs a job — and `restricted` is TeX Live's own allow-list
+(`kpsewhich`, `bibtex`, `makeindex`, …). Instead of a global UI switch, per-workspace trust is
+stored on the Host in `trustStorePath`: trusting a workspace directory enables `-shell-escape`
+for that directory across launches and sessions while other directories stay locked to
+`config.shellEscape`. `GET` routes never accept a `?shellEscape=` query override.
 
 ### Executable discovery
 
@@ -59,10 +70,13 @@ and Ghostscript must be found by absolute candidate paths, not just `PATH`:
 
 ### Routes
 
-Register both with `ctx.effect(() => ctx.webServer.register(route))`:
+Register routes with `ctx.effect(() => ctx.webServer.register(route))`:
 
 1. `GET /api/prism-latex/render?session=<id>&path=<path>&enginе=<name>`
 2. `GET /api/prism-latex/pdf?session=<id>&path=<path>&engine=<name>`
+3. `POST /api/prism-latex/trust` (`{ "session": "<id>", "trusted": true|false }`) — same
+   loopback/origin guards as `/write`; resolves the canonical workspace root from `session` on the
+   Host and atomically updates `trustStorePath`.
 
 Use the Fetch-style form (GET/HEAD only, which is all we need):
 
@@ -104,18 +118,25 @@ answers 400); catch everything and answer a JSON error.
 Work in `fs.mkdtempSync(path.join(os.tmpdir(), 'prism-latex-'))`; always remove it in
 `finally`. Run the compile with `child_process.spawn` (no shell, `windowsHide: true`):
 
-- engine flags: `-interaction=nonstopmode -halt-on-error -file-line-error -no-shell-escape`
-  plus `-output-directory=<tmp>` and the absolute `.tex` path; `cwd` = the `.tex` file's directory
+- engine flags: `-interaction=nonstopmode -halt-on-error -file-line-error`, the
+  `shellEscape` flag (`-no-shell-escape`, `-shell-restricted` or `-shell-escape`), plus
+  `-output-directory=<tmp>` and the absolute `.tex` path; `cwd` = the `.tex` file's directory
   so `\input`, `\graphicspath` and relative image paths resolve.
-- `latexmk`: `-pdf -interaction=nonstopmode -halt-on-error -file-line-error -no-shell-escape`,
-  `-outdir=<tmp>`, then the `.tex` path (no `-output-directory`).
+- `latexmk`: `-pdf -interaction=nonstopmode -halt-on-error -file-line-error`, the same
+  `shellEscape` flag, `-outdir=<tmp>`, then the `.tex` path (no `-output-directory`).
 - Kill on `timeoutMs` (SIGTERM, then SIGKILL after 2 s) and answer `code:'timeout'`.
 - Capture stdout+stderr, cap 64 KiB each. Also read `<tmp>/<base>.log` and keep its last 8 KiB.
 - Expect `<tmp>/<base>.pdf`. A missing PDF is a failed compile: `code:'latex-error'`, message
   "LaTeX failed to produce a PDF", with `logTail`.
-- Parse the log for the first `file:line: message` occurrence (`^(.+?):(\d+): (.+)$`) to fill
-  `error.line` and `error.message`; otherwise the message is the first line of the log tail that
-  is not `This is …`/`Latexmk:` noise.
+- Read the failure from the log (`parseLogFailure`, exported for the smoke suite). TeX wraps
+  at `max_print_line` (79), so a message can be a fragment on the next line and a long path
+  can be split across two lines; the parser stitches the wrapped lines back together, ranks
+  every `file:line: message` (the document itself, then another file in its directory, then
+  anything else — in practice a package in the TeX tree) and reports the best one. `error.line`
+  is filled only for an error in the document itself, because the client turns it into a jump
+  target in the editor; any other error names its file in `error.message` instead. With no
+  `file:line:` in the log, the message is the first line of the log tail that is not
+  `This is …`/`Latexmk:` noise.
 - A missing engine binary is `code:'engine-missing'` (HTTP 200, so the client shows guidance).
 
 ### Rasterize
@@ -143,6 +164,10 @@ Read the produced `page-*.png` files in numeric order; read width/height from ea
   "ok": true,
   "version": "1720…-42",
   "engine": "pdflatex",
+  "shellEscape": "disabled",
+  "trustedWorkspace": false,
+  "shellEscapeFromConfig": false,
+  "workspaceName": "my-paper",
   "dpi": 144,
   "durationMs": 812,
   "pageCount": 2,
@@ -160,8 +185,23 @@ count greater — a `N pages` match in the compile log is acceptable detection; 
 Failure (HTTP 200 for compile/rasterize failures, so the client can show the log):
 
 ```json
-{ "ok": false, "error": { "code": "latex-error", "message": "…", "line": 12, "logTail": "…" } }
+{
+  "ok": false,
+  "error": {
+    "code": "latex-error",
+    "message": "…",
+    "line": 12,
+    "shellEscapeNeeded": true,
+    "trustedWorkspace": false,
+    "shellEscapeFromConfig": false,
+    "workspaceName": "my-paper",
+    "logTail": "…"
+  }
+}
 ```
+
+`error.shellEscapeNeeded` is `true` when compilation fails with `shellEscape` not `enabled` and the
+message or log indicates `-shell-escape` / `\write18` / piped system commands are required.
 
 `url`/`pdf` route: `application/pdf`, `content-disposition: inline; filename="<base>.pdf"`,
 `cache-control: no-store`; body is the compiled PDF (reuse the cache, compile when missing).
@@ -169,7 +209,7 @@ Any failure answers JSON with the same error shape and a non-200 status.
 
 ## Cache
 
-`Map` keyed by `realpath|mtimeMs|size|engine`, storing `{ version, pdf: Buffer, pages, dpi,
+`Map` keyed by `realpath|mtimeMs|size|engine|shellEscape`, storing `{ version, pdf: Buffer, pages, dpi,
 truncated, at }`. LRU-evict beyond `cacheEntries`. Rasterization happens lazily: the `pdf` route
 never rasterizes; the `render` route rasterizes only when the cached entry lacks pages at the
 requested `dpi`.
