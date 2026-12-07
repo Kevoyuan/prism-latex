@@ -28,7 +28,7 @@ You need the DSH desktop app, a local TeX Live (`latexmk` or `pdflatex`; `xelate
 Ghostscript for the page images.
 
 Install it from the app: **Plugins** → **Add plugin**, enter `prism-latex` (or a pinned
-`prism-latex@0.2.2`), choose Install, and restart when it asks. That dialog also picks the registry,
+`prism-latex@0.3.0`), choose Install, and restart when it asks. That dialog also picks the registry,
 so a lagging mirror can be swapped for `https://registry.npmjs.org`.
 
 A profile you launch with the `dsh` CLI takes the same package — swap `web` for the name you boot:
@@ -48,6 +48,25 @@ Working on the plugin itself? Install the checkout instead of the published pack
 with this directory (it records `"prism-latex": "link:/path/to/checkout"`), or
 `dsh plugin --profile web add /path/to/checkout`. Client code is served once per launch: **quit and
 reopen DSH**, `⌘R` keeps the old bytes.
+
+## Configuration
+
+Settings live on the plugin's row — `config:` in the profile's `cordis.patch.yml`. The ones that
+matter for real documents:
+
+| Key | Default | What it does |
+|---|---|---|
+| `shellEscape` | `disabled` | `disabled` (`-no-shell-escape`), `restricted` (TeX Live's own allow-list), `enabled` (`-shell-escape`). A document that builds its own figures — `standalone` in `build`/`buildnew` mode, `minted`, `tikz` externalization — needs `-shell-escape` or prebuilt figures. Use the shield toggle in the right sidebar toolbar (or **Trust workspace & retry** on a shell-escape compile error) to trust a project directory once; trusted workspaces are saved in `~/.config/prism-latex/trusted-workspaces.json`, while other folders stay locked to `disabled`. |
+| `trustStorePath` | `~/.config/prism-latex/trusted-workspaces.json` | Optional path override for the trusted workspace directory list. |
+| `timeoutMs` | `300000` | Budget per compile and per rasterize. A long paper with a bibliography and a dozen figures takes minutes. |
+| `maxPages` | `50` | Pages rasterized per document; the rest is reported as truncated. |
+| `engine` | `latexmk` | `latexmk`, `pdflatex`, `xelatex` or `lualatex`. |
+| `dpi` | `144` | Raster resolution, 96–300. |
+
+Editing the row's config restarts the plugin; after editing the file by hand, restart DSH.
+For day-to-day work, you do not need to edit `cordis.patch.yml`: use the shield button in the right
+sidebar toolbar (or **Trust workspace & retry** on a shell-escape error) to trust or revoke the
+current workspace directory, persisted on the Host across launches and chat sessions.
 
 ## What you get
 
@@ -72,6 +91,9 @@ reopen DSH**, `⌘R` keeps the old bytes.
 - No word-wrap: long lines scroll sideways.
 - One entry point on purpose — the `LaTeX` view. The left-rail icon and the `main` panel were
   removed.
+- Shell escape is off by default, so a document that compiles its own figures needs its workspace
+  trusted once via the shield toggle (or `shellEscape: enabled`, or figures built once beforehand);
+  a document longer than `maxPages` pages shows the first 50.
 
 ## Development
 

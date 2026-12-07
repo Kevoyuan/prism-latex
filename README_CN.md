@@ -21,7 +21,7 @@
 
 需要 DSH 桌面版、本机 TeX Live（`latexmk` 或 `pdflatex`；要中文就装 `xelatex`）、以及渲染页面用的 Ghostscript。
 
-在应用里装：**插件** → **Add plugin**，填 `prism-latex`（或固定版本 `prism-latex@0.2.2`），点 Install，应用提示时完全退出再打开。这个对话框也能选 registry，国内镜像还没同步到新版本时换成 `https://registry.npmjs.org`。
+在应用里装：**插件** → **Add plugin**，填 `prism-latex`（或固定版本 `prism-latex@0.3.0`），点 Install，应用提示时完全退出再打开。这个对话框也能选 registry，国内镜像还没同步到新版本时换成 `https://registry.npmjs.org`。
 
 用 `dsh` CLI 启动的 profile 装同一个包——把 `web` 换成你实际启动的名字：
 
@@ -34,6 +34,22 @@ dsh plugin --profile web add prism-latex
 两条路都会写进 profile 的 `package.json`——`dependencies` 里一条，`dsh.profile.bundles` 里一个名字。要手改这个文件，是往这两处**合并**，不是整体替换：替换掉，profile 里其他 bundle 就都没了。
 
 在改这个插件本身？把本地检出当插件装：**Add plugin** 填这个目录（会记成 `"prism-latex": "link:/path/to/checkout"`），或 `dsh plugin --profile web add /path/to/checkout`。客户端代码每次启动只加载一次：**必须完全退出再打开**，`⌘R` 拿不到新字节。
+
+## 配置
+
+配置写在插件那一行上——profile 的 `cordis.patch.yml` 里的 `config:`。对真实文档有影响的是这几项：
+
+| 键 | 默认 | 作用 |
+|---|---|---|
+| `shellEscape` | `disabled` | `disabled`（`-no-shell-escape`）、`restricted`（TeX Live 自带的白名单）、`enabled`（`-shell-escape`）。自己编译插图的文档——`standalone` 的 `build`/`buildnew` 模式、`minted`、`tikz` 外部化——需要 `-shell-escape` 或预先编译插图。通过右侧栏工具栏的盾牌按钮（或报错卡片上的 **Trust workspace & retry**）即可一次性信任当前项目目录，信任列表持久化在 `~/.config/prism-latex/trusted-workspaces.json`，其他未信任目录仍默认禁用。 |
+| `trustStorePath` | `~/.config/prism-latex/trusted-workspaces.json` | 可选，覆盖受信任工作区目录列表的保存路径。 |
+| `timeoutMs` | `300000` | 每次编译、每次栅格化的预算。带参考文献和十几张插图的长论文要按分钟算。 |
+| `maxPages` | `50` | 每个文档栅格化的页数，超出的部分会标记为截断。 |
+| `engine` | `latexmk` | `latexmk`、`pdflatex`、`xelatex` 或 `lualatex`。 |
+| `dpi` | `144` | 栅格分辨率，96–300。 |
+
+改这一行的 config 会重启插件；手改文件的话，改完重启 DSH。
+日常使用不需要改 `cordis.patch.yml`：直接在右侧栏工具栏点击盾牌开关（或在因未启用 shell escape 报错时点击 **Trust workspace & retry**），即可按项目目录授予或撤销信任，并由 Host 持久化保存，跨重启和新对话自动生效。
 
 ## 你会得到
 
@@ -57,6 +73,7 @@ dsh plugin --profile web add prism-latex
 - 反向搜索可用（页面 → 光标），正向搜索（光标 → 页面）还没做。
 - 没有自动换行：长行横向滚动。
 - 入口只有一个——`LaTeX` 视图；左侧栏图标和 `main` 面板是刻意移除的。
+- shell escape 默认关闭，所以自己编译插图的文档需要在首次打开时点一下盾牌按钮信任该项目工作区（或设 `shellEscape: enabled`，或先把插图编好）；超过 `maxPages` 页的文档只显示前 50 页。
 
 ## 开发
 
