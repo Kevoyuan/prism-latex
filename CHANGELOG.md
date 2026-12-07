@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.0] — 2026-12-08
 
 ### Added
 
@@ -12,6 +12,16 @@ All notable changes to this project are documented here. The format follows
   `prism-latex`) opens the same workspace as a main panel (`main`, key `prism-latex`) that the
   conversation view shows. Both placements render the same panel behind one error guard, so a
   render failure in either reports the same diagnostic instead of taking the shell down.
+- **`shellEscape` is configurable with per-workspace trust** (`disabled` by default, `restricted`, `enabled`).
+  A document that builds its own parts — `standalone` in `build`/`buildnew` mode, `minted`, `tikz`
+  externalization — cannot compile under the plugin's `-no-shell-escape`, and the error it
+  produced was unreadable. `restricted` is TeX Live's own allow-list; `enabled` runs `\write18`
+  from the file, so it stays opt-in and belongs only to trusted projects. Users can trust or
+  revoke the active workspace directory directly from the shield toggle in the right sidebar toolbar
+  or click **Trust workspace & retry** on a shell-escape compile failure (`POST /api/prism-latex/trust`);
+  trusted workspace paths are enforced by the Host and persisted in
+  `~/.config/prism-latex/trusted-workspaces.json` across DSH launches and sessions while other
+  directories stay locked to `-no-shell-escape`.
 
 ### Changed
 
@@ -37,6 +47,10 @@ All notable changes to this project are documented here. The format follows
   and SVG zoom glyphs, multi-page previews show subtle page indices, and the recompiling bar carries
   a subtle refractive prism sweep.
 - **Refreshed `docs/view.png`** to show the updated `LaTeX` view and right sidebar preview.
+- **The compile budget is five minutes** (`timeoutMs`, was 60 s). A paper with a bibliography and a
+  dozen figures needs minutes — a first `latexmk` run of a 54-page document took 187 s and a warm
+  one 78 s — so the old default killed real documents before they finished and reported a timeout
+  instead of a page.
 
 ### Fixed
 
@@ -51,6 +65,12 @@ All notable changes to this project are documented here. The format follows
   The block it replaces pasted a whole `package.json` that listed only this bundle, so copying it
   over a real profile dropped every other bundle; the text now says to merge into `dependencies` and
   `dsh.profile.bundles`, and names each place it writes.
+- **A compile failure now names the line you can fix.** The parser took the log's first
+  `file:line: message`, which is usually a package inside the TeX tree, and TeX's 79-column wrap
+  left it a fragment — a format mismatch surfaced as `Package ior` with a jump to line 77 of the
+  document. It now stitches the wrapped lines back together, prefers an error in the document
+  itself, and reports a `line` only for one: a package's line number is not a jump target, so those
+  errors name their file in the message instead.
 
 ## [0.2.2] — 2026-11-26
 
@@ -148,7 +168,8 @@ First public release.
 The regressions that shaped the architecture are documented in `POSTMORTEM.md`; the rules that
 prevent them from returning are in `CLAUDE.md`.
 
-[Unreleased]: https://github.com/Kevoyuan/prism-latex/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/Kevoyuan/prism-latex/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Kevoyuan/prism-latex/releases/tag/v0.3.0
 [0.2.2]: https://github.com/Kevoyuan/prism-latex/releases/tag/v0.2.2
 [0.2.1]: https://github.com/Kevoyuan/prism-latex/releases/tag/v0.2.1
 [0.2.0]: https://github.com/Kevoyuan/prism-latex/releases/tag/v0.2.0
