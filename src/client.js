@@ -2952,6 +2952,35 @@ window.__ModuleLoader__.load({
       ])
     }
 
+    /**
+     * Left-rail icon: a prism splitting a beam, in the host's icon colour. The sidebar owns
+     * the button and only asks for the glyph, so this is the whole registration's body.
+     */
+    function PanelIcon(props) {
+      const size = Number.isFinite(props?.size) ? props.size : 18
+      const active = props?.active === true
+      return h('svg', {
+        viewBox: '0 0 24 24',
+        width: size,
+        height: size,
+        'aria-hidden': 'true',
+        style: { display: 'block', opacity: active ? 1 : 0.72 },
+      }, [
+        h('path', {
+          key: 'beam', d: 'M3 17.2 10.4 12.6', stroke: 'currentColor', strokeWidth: 1.8,
+          strokeLinecap: 'round', fill: 'none',
+        }),
+        h('path', {
+          key: 'prism', d: 'M12 4.6 19 18.4H5Z', fill: 'none', stroke: 'currentColor',
+          strokeWidth: 1.8, strokeLinejoin: 'round',
+        }),
+        h('path', {
+          key: 'spectrum', d: 'M12.7 12.4 21 9.4M13.2 13.8 21 12M13.6 15.1 21 14.4',
+          stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', fill: 'none', opacity: 0.85,
+        }),
+      ])
+    }
+
     /** The symbol for one view mode: eye, code chevrons, split pane. */
     function modeIcon(value) {
       const frame = {
@@ -6288,18 +6317,12 @@ window.__ModuleLoader__.load({
         })
       }
 
-      // A Conversation view: the shell draws the view tabs and the native composer around it,
-      // so this is the surface that gets the real input box without re-implementing chat.
-      const ConvView = props => h(LatexPanel, props)
-      ctx.effect(() => ctx.slots.inject('conversation.view', () => ctx.slots.register({
-        name: 'conversation.view',
-        id: 'prism-latex',
-        order: 40,
-        locale: 'prismLatex',
-        label: () => t('panelTitle'),
-      }, function GuardedConvView(props) {
+      // One body, two placements: the conversation view and the main panel behind the left
+      // rail icon. A render failure in either must not take the shell down with it, so both
+      // go through the same guard and report through the same diagnostic.
+      function GuardedPanel(props) {
         try {
-          return ConvView(props)
+          return h(LatexPanel, props)
         } catch (error) {
           lastClientError = {
             message: String(error?.message ?? error),
@@ -6316,7 +6339,35 @@ window.__ModuleLoader__.load({
             },
           }, `LaTeX view failed: ${String(error?.message ?? error)}`)
         }
-      })))
+      }
+
+      // A Conversation view: the shell draws the view tabs and the native composer around it,
+      // so this is the surface that gets the real input box without re-implementing chat.
+      ctx.effect(() => ctx.slots.inject('conversation.view', () => ctx.slots.register({
+        name: 'conversation.view',
+        id: 'prism-latex',
+        order: 40,
+        locale: 'prismLatex',
+        label: () => t('panelTitle'),
+      }, GuardedPanel)))
+
+      // The main panel behind the left-rail icon. `layout.selectPanel(id)` throws for a panel
+      // that is not registered, so the icon's id and this key must stay the same string.
+      ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
+        name: 'main',
+        key: 'prism-latex',
+        locale: 'prismLatex',
+      }, GuardedPanel)))
+
+      // The left rail entry itself: the sidebar owns the button, resolves the label from this
+      // registration, and renders this glyph at the size it asks for.
+      ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+        name: 'sidebar.panellist',
+        id: 'prism-latex',
+        order: 30,
+        locale: 'prismLatex',
+        label: () => t('panelTitle'),
+      }, PanelIcon)))
 
       ctx.effect(() => ctx.slots.inject('sidebar.right.tab.document', () => ctx.slots.register({
         name: 'sidebar.right.tab.document',

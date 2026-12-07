@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **The left-rail entry is back**: a **LaTeX** icon in the left sidebar (`sidebar.panellist`, id
+  `prism-latex`) opens the same workspace as a main panel (`main`, key `prism-latex`) that the
+  conversation view shows. Both placements render the same panel behind one error guard, so a
+  render failure in either reports the same diagnostic instead of taking the shell down.
+
 ### Changed
 
 - **The Outline rail reads as a document tree**: the per-row marker rail is gone, so the column no

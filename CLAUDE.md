@@ -20,11 +20,13 @@ project already paid for, with the exact code that caused each one. `README.md` 
   `POSTMORTEM.md` §1 and §3.
 - **Two READMEs, one document.** `README.md` is English, `README_CN.md` is Chinese; each links to
   the other and they must describe the same behaviour. Screenshots live in `docs/`.
-- **One entry point: the `conversation.view` named LaTeX.** The left-rail icon and the `main`
-  panel were removed. The view is the *editor*: an Outline column on the left (drag-resize
-  140–360px, hideable) and the source editor filling the rest; its own preview column is hidden
-  by default behind an eye toggle and, while hidden, does not compile at all. The shell's native
-  composer sits underneath.
+- **Two entry points, one body.** The `conversation.view` named LaTeX is the editor: an Outline
+  column on the left (drag-resize 140–360px, hideable, foldable, filterable) and the source editor
+  filling the rest; its own preview column is hidden by default behind an eye toggle and, while
+  hidden, does not compile at all. The shell's native composer sits underneath. The left-rail icon
+  (`sidebar.panellist`, id `prism-latex`) and the `main` panel behind it (key `prism-latex`) render
+  the same `LatexPanel`. The icon's `id` and the panel's `key` must stay the same string:
+  `layout.selectPanel(id)` throws for a panel that is not registered.
 - **The view's document comes from the right sidebar.** `LatexTab` publishes its address through
   the module-level `publishDocument` channel; the view adopts that path and session. There is no
   file list in the view, by the user's decision: files are opened from the right sidebar tabs.

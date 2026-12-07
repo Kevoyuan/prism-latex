@@ -4,7 +4,8 @@
 
 This bundle compiles `.tex` with your own TeX Live and shows the pages inside DSH — in the right
 sidebar, and in a `LaTeX` view with an outline, an editor and a preview. Double-click a spot on a
-page and the caret lands on that character.
+page and the caret lands on that character. A **LaTeX** icon in the left rail opens the same
+workspace as a main panel.
 
 **English** · [中文](README_CN.md)
 
@@ -15,8 +16,8 @@ page and the caret lands on that character.
 1. **Install it** (below), then quit and reopen DSH.
 2. Open any `.tex` file — a link from the model, the file tree, anything. It opens in the right
    sidebar and compiles there.
-3. To edit, switch the conversation's view row to **LaTeX**. It edits whichever file the sidebar is
-   showing.
+3. To edit, switch the conversation's view row to **LaTeX** (or click the **LaTeX** icon in the left
+   rail). It edits whichever file the sidebar is showing.
 4. Double-click a spot on a rendered page: the caret goes to that character.
 
 Nothing to compile? Open `demo/showcase.tex` — title, abstract, sections, maths, a table, two pages.
@@ -53,7 +54,7 @@ reopen DSH**, `⌘R` keeps the old bytes.
 | Surface | |
 |---|---|
 | **Right sidebar tab** | The reader. Compiles the file you opened; page stack with fit-width and zoom to 300 %, engine picker, Preview / Source / Side by side, PDF download, errors with a clickable line. |
-| **`LaTeX` view** | The writer. Outline rail (drag to resize, hideable, foldable, filterable), editor with LaTeX highlighting, optional preview behind the eye toggle, the shell's composer underneath. |
+| **`LaTeX` view / left-rail panel** | The writer. Outline rail (drag to resize, hideable, foldable, filterable), editor with LaTeX highlighting, optional preview behind the eye toggle, the shell's composer underneath. |
 
 ## Shortcuts
 

@@ -255,6 +255,8 @@ function mount(react, globals = {}) {
     slot: findSlot('sidebar.right.tab.document'),
     documentSlot: findSlot('sidebar.right.tab.document'),
     panelSlot: findSlot('conversation.view'),
+    mainSlot: findSlot('main'),
+    iconSlot: findSlot('sidebar.panellist'),
   }
 }
 
@@ -834,13 +836,27 @@ section('outline marks the section the editor is in')
 
 section('entry points')
 {
-  const { slots } = mount(makeReact(undefined))
-  check('left rail icon is gone',
-    slots.every(entry => entry.options?.name !== 'sidebar.panellist'))
-  check('main panel registration is gone',
-    slots.every(entry => entry.options?.name !== 'main'))
-  check('the conversation view is the only surface',
+  const { slots, en } = mount(makeReact(undefined))
+  const iconEntry = slots.find(entry => entry.options?.name === 'sidebar.panellist')
+  const mainEntry = slots.find(entry => entry.options?.name === 'main')
+  check('the left rail icon is registered', iconEntry !== undefined)
+  check('the icon addresses the main panel', iconEntry?.options?.id === 'prism-latex'
+    && mainEntry?.options?.key === iconEntry?.options?.id,
+  `${iconEntry?.options?.id} / ${mainEntry?.options?.key}`)
+  check('the icon has an order and a label', iconEntry?.options?.order === 30
+    && iconEntry?.options?.label?.() === 'LaTeX', String(iconEntry?.options?.label?.()))
+  check('the main panel is registered', mainEntry !== undefined)
+  check('the main panel shares the view locale', mainEntry?.options?.locale === 'prismLatex',
+    String(mainEntry?.options?.locale))
+  const iconTree = iconEntry.body({ size: 18, active: true })
+  check('the icon draws an svg', iconTree?.type === 'svg', String(iconTree?.type))
+  check('the icon has prism paths', flatten(iconTree).length >= 3, String(flatten(iconTree).length))
+  check('the conversation view is still registered',
     slots.some(entry => entry.options?.name === 'conversation.view'))
+  // The panel behind the icon is the same surface as the view, so it renders the workspace.
+  const mainTree = mainEntry.body({ t: key => en.get(key) ?? key })
+  check('the main panel renders the workspace panel', flatten(mainTree).some(node =>
+    node.props?.className === 'prismlx-panel'))
 }
 
 section('conversation view')
