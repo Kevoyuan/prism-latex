@@ -89,11 +89,26 @@ current workspace directory, persisted on the Host across launches and chat sess
 
 - Inverse search works (page → caret). Forward search (caret → page) is not built yet.
 - No word-wrap: long lines scroll sideways.
-- One entry point on purpose — the `LaTeX` view. The left-rail icon and the `main` panel were
-  removed.
+- Two entry points share one body: the `LaTeX` view and the left-rail icon's `main` panel render the
+  same workspace, both following whichever document the right sidebar shows. There is no file list
+  inside the workspace — documents are opened from the right sidebar.
 - Shell escape is off by default, so a document that compiles its own figures needs its workspace
   trusted once via the shield toggle (or `shellEscape: enabled`, or figures built once beforehand);
   a document longer than `maxPages` pages shows the first 50.
+
+## Security
+
+The Host routes — `/render`, `/pdf`, `/files`, `/source`, `/synctex`, `POST /write` and
+`POST /trust` — listen on loopback only. A request carrying a foreign `Origin`, or a
+`sec-fetch-site` of `cross-site` or `same-site`, is refused; DSH's desktop forwards some requests
+with those headers stripped, and headerless ones are answered by design. The routes carry no DSH
+session check, so treat the loopback port itself as trusted-local.
+
+Shell escape is the sharp edge: `\write18` in a `.tex` runs commands as your user. It stays off
+(`-no-shell-escape`) unless you trust the workspace from the preview, or set `shellEscape: enabled`
+in the plugin configuration for everything. Trust is per directory, stored in
+`~/.config/prism-latex/trusted-workspaces.json` (`trustStorePath` overrides it), and revoked by the
+same shield toggle. Only trust documents you wrote or read.
 
 ## Development
 
