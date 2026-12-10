@@ -72,8 +72,14 @@ dsh plugin --profile web add prism-latex
 
 - 反向搜索可用（页面 → 光标），正向搜索（光标 → 页面）还没做。
 - 没有自动换行：长行横向滚动。
-- 入口只有一个——`LaTeX` 视图；左侧栏图标和 `main` 面板是刻意移除的。
+- 两个入口共用同一个主体：`LaTeX` 视图和左侧栏图标打开的 `main` 面板渲染同一个工作区，都跟随右侧栏当前显示的文档。工作区里没有文件列表——文档都从右侧栏打开。
 - shell escape 默认关闭，所以自己编译插图的文档需要在首次打开时点一下盾牌按钮信任该项目工作区（或设 `shellEscape: enabled`，或先把插图编好）；超过 `maxPages` 页的文档只显示前 50 页。
+
+## 安全
+
+Host 的路由——`/render`、`/pdf`、`/files`、`/source`、`/synctex`、`POST /write` 和 `POST /trust`——只监听 loopback。带外部 `Origin`、或 `sec-fetch-site` 为 `cross-site`/`same-site` 的请求会被拒；DSH 桌面端转发时有些请求不带这两个头，这类请求按设计放行。它们没有 DSH 的会话级鉴权，所以请把 loopback 端口本身当作「本机可信」。
+
+shell escape 是危险的那一头：`.tex` 里的 `\write18` 会以你的用户身份执行命令。除非你在预览里信任该工作区，或者在插件配置里给全部文档设 `shellEscape: enabled`，否则它一直是 `-no-shell-escape`。信任按目录记录，存在 `~/.config/prism-latex/trusted-workspaces.json`（可用 `trustStorePath` 覆盖），同一个盾牌开关即可撤销。只信任自己写或自己读过的文档。
 
 ## 开发
 
